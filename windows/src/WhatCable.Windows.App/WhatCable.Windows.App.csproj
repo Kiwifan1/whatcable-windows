@@ -53,8 +53,12 @@
     <None Include="Package.appxmanifest" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Assets\*.png" />
-    <Content Include="Assets\tray.ico" />
+    <Content Include="Assets\*.png"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\tray.ico"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
