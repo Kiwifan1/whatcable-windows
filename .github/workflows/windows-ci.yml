@@ -5,10 +5,12 @@ on:
     branches: [main]
     paths:
       - 'windows/**'
+      - 'global.json'
       - '.github/workflows/windows-ci.yml'
   pull_request:
     paths:
       - 'windows/**'
+      - 'global.json'
       - '.github/workflows/windows-ci.yml'
   workflow_dispatch:
 
@@ -35,26 +37,42 @@ jobs:
         uses: microsoft/setup-msbuild@v2
 
       - name: Restore
-        run: dotnet restore WhatCable.sln
+        run: dotnet restore WhatCable.sln -p:Configuration=Release -p:Platform=x64
 
       - name: Build (Release, x64)
+        id: build
         run: msbuild WhatCable.sln /p:Configuration=Release /p:Platform=x64
 
-      - name: Test
-        run: dotnet test WhatCable.sln -c Release --no-build --logger "trx;LogFileName=test-results.trx"
-
-      - name: CLI smoke test (snapshot --json | jq)
+      - name: Validate CI guards and package manifest preparation
         shell: pwsh
         run: |
-          $exe = Get-ChildItem -Recurse -Path src/WhatCable.Cli/bin -Filter whatcable-cli.exe | Select-Object -First 1
-          if (-not $exe) { throw "whatcable-cli.exe not found" }
-          & $exe.FullName snapshot --json | jq . | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "snapshot --json | jq exited with $LASTEXITCODE" }
+          ./tests/Test-WindowsCiChecks.ps1
+          pwsh -File tests/Test-PackageManifest.ps1
+          if ($LASTEXITCODE -ne 0) { throw "Package manifest checks exited with $LASTEXITCODE" }
+
+      - name: Test
+        id: test
+        run: dotnet test WhatCable.sln -c Release -p:Platform=x64 --no-build --no-restore --logger "trx;LogFileName=ci-tests.trx"
+
+      - name: Require executed tests in every suite
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && steps.test.outcome != 'skipped' }}
+        shell: pwsh
+        run: |
+          . ./scripts/ci/Checks.ps1
+          Assert-TrxResults -TestsRoot ./tests
+
+      - name: CLI smoke test (snapshot and snapshot --legacy)
+        shell: pwsh
+        run: |
+          . ./scripts/ci/Checks.ps1
+          $exe = Join-Path $PWD 'src/WhatCable.Cli/bin/x64/Release/net8.0-windows10.0.19041.0/whatcable-cli.exe'
+          Invoke-CliSnapshotCheck -Executable $exe
+          Invoke-CliSnapshotCheck -Executable $exe -Legacy
 
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: windows-test-results
-          path: windows/**/TestResults/*.trx
-          if-no-files-found: ignore
+          path: windows/**/TestResults/ci-tests.trx
+          if-no-files-found: error

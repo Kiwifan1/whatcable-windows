@@ -91,4 +91,20 @@ public sealed class AdaptiveCardBuilderTests
     {
         Assert.Throws<ArgumentNullException>(() => AdaptiveCardBuilder.Build(null!, WidgetSize.Small));
     }
+
+    [Theory]
+    [InlineData(WidgetSize.Small)]
+    [InlineData(WidgetSize.Medium)]
+    [InlineData(WidgetSize.Large)]
+    public void Build_ExposesUnavailableUcsiReasonEvenWithNoAttachedDevices(WidgetSize size)
+    {
+        var port = Port("USB Host Controller", active: false) with
+        {
+            UnavailableReason = UcsiUnavailableReasons.TransportUnavailable,
+        };
+
+        var json = AdaptiveCardBuilder.Build(Payload(Snapshot(null, port)), size);
+
+        Assert.Contains(UcsiUnavailableReasons.TransportUnavailable, json);
+    }
 }

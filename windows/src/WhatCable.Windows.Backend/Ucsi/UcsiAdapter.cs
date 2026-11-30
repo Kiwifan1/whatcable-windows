@@ -37,7 +37,11 @@ public sealed class UcsiAdapter
     {
         if (!_transport.IsAvailable)
         {
-            return new UcsiSystem { Available = false };
+            return new UcsiSystem
+            {
+                Available = false,
+                UnavailableReason = _transport.UnavailableReason ?? UcsiUnavailableReasons.TransportUnavailable,
+            };
         }
 
         var connectors = new List<UcsiConnector>();
@@ -58,8 +62,10 @@ public sealed class UcsiAdapter
 
     /// <summary>Maps the UCSI connectors onto schema <see cref="Port"/>s for the snapshot.</summary>
     public IReadOnlyList<Port> GetPorts()
+        => GetPorts(GetSystem());
+
+    internal static IReadOnlyList<Port> GetPorts(UcsiSystem system)
     {
-        var system = GetSystem();
         if (!system.Available)
         {
             return Array.Empty<Port>();
@@ -198,7 +204,7 @@ public sealed class UcsiAdapter
         return UsbPdDecoder.DecodeCableVdo(identity.RawVdos[3], isActive);
     }
 
-    private Port ToPort(UcsiConnector connector)
+    private static Port ToPort(UcsiConnector connector)
     {
         var connected = connector.Status?.Connected ?? false;
         var powerSources = BuildPowerSources(connector);
@@ -212,18 +218,25 @@ public sealed class UcsiAdapter
             Type = "USB-C",
             ClassName = "UsbCConnector",
             ConnectionActive = connected,
-            PdCapable = true,
-            Status = connected ? "connected" : "available",
+            PdCapable = connector.Status?.PowerOperationMode == UcsiPowerOperationMode.PowerDelivery
+                || connector.SourcePdos.Count > 0 || connector.SinkPdos.Count > 0,
+            Status = connector.Status is null ? "unavailable" : connected ? "connected" : "available",
             Headline = "USB-C connector (UCSI)",
             Subtitle = BuildSubtitle(connector, connected),
             PowerSources = powerSources,
             Cable = cable,
             Ucsi = ucsiElement,
+            UnavailableReason = connector.Status is null ? UcsiUnavailableReasons.ConnectorDataUnavailable : null,
         };
     }
 
     private static string BuildSubtitle(UcsiConnector connector, bool connected)
     {
+        if (connector.Status is null)
+        {
+            return "Connector status unavailable";
+        }
+
         if (!connected)
         {
             return "No device attached";

@@ -63,18 +63,19 @@
     ProjectReference + CopyToOutputDirectory approach reported missing files.
   -->
   <PropertyGroup>
+    <BundleWidgets Condition="'$(BundleWidgets)' == ''">true</BundleWidgets>
     <WidgetsPublishDir>$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\WidgetsPublish\</WidgetsPublishDir>
   </PropertyGroup>
 
   <Target Name="PublishWidgetsProject"
           BeforeTargets="AssignTargetPaths;ResolveProjectReferences;GetCopyToOutputDirectoryItems"
-          Condition="'$(RuntimeIdentifier)' != ''">
+          Condition="'$(BundleWidgets)' == 'true' and '$(RuntimeIdentifier)' != ''">
     <MSBuild Projects="..\WhatCable.Widgets\WhatCable.Widgets.csproj"
              Targets="Publish"
-             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=false;PublishDir=$(WidgetsPublishDir);AppxPackageSigningEnabled=false;GenerateAppxPackageOnBuild=false;WindowsPackageType=None" />
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(WidgetsPublishDir);AppxPackageSigningEnabled=false;GenerateAppxPackageOnBuild=false;WindowsPackageType=None" />
   </Target>
 
-  <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+  <ItemGroup Condition="'$(BundleWidgets)' == 'true' and '$(RuntimeIdentifier)' != ''">
     <Content Include="$(WidgetsPublishDir)WhatCable.Widgets.exe"
              Link="WhatCable.Widgets.exe"
              CopyToOutputDirectory="PreserveNewest"

@@ -1,6 +1,7 @@
 using WhatCable.Core;
 using WhatCable.Windows.Backend.Power;
 using WhatCable.Windows.Backend.Usb;
+using WhatCable.Windows.Backend.Ucsi;
 using Xunit;
 
 namespace WhatCable.Windows.Backend.Tests;
@@ -55,5 +56,27 @@ public sealed class SnapshotBuilderTests
         // Round-trips through the schema parser without loss.
         var reparsed = JsonFormatter.Parse(json);
         Assert.Equal("ucsi_not_supported", reparsed.Ports[0].UnavailableReason);
+    }
+
+    [Fact]
+    public void Build_LiveTransportPreservesUsbTopologyWithAccurateUnavailableReason()
+    {
+        var snapshot = new SnapshotBuilder(
+            new FakeUsbEnumerator(new UsbHostController
+            {
+                Name = "USB Host Controller",
+                Devices = new[] { new UsbDeviceInfo { Name = "Keyboard", PortNumber = 1 } },
+            }),
+            new FakeSystemPowerSource(new SystemPowerInfo { AcOnline = true }),
+            new WindowsUcsiTransport()).Build();
+
+        var port = Assert.Single(snapshot.Ports);
+        Assert.True(port.ConnectionActive);
+        Assert.Equal(UcsiUnavailableReasons.TransportUnavailable, port.UnavailableReason);
+        Assert.NotNull(port.Device);
+        Assert.False(port.PdCapable);
+        Assert.Null(port.Ucsi);
+        Assert.Null(port.Cable);
+        Assert.Empty(port.PowerSources);
     }
 }

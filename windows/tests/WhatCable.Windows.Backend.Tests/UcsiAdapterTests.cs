@@ -106,7 +106,38 @@ public sealed class UcsiAdapterTests
     {
         var system = new UcsiAdapter(new FakeUcsiTransport { IsAvailable = false }).GetSystem();
         Assert.False(system.Available);
+        Assert.Equal(UcsiUnavailableReasons.NotSupported, system.UnavailableReason);
         Assert.Empty(system.Connectors);
+    }
+
+    [Fact]
+    public void LiveTransport_ReportsMissingCommandChannelRatherThanUnsupportedHardware()
+    {
+        var transport = new WindowsUcsiTransport();
+        var adapter = new UcsiAdapter(transport);
+        var system = adapter.GetSystem();
+
+        Assert.False(system.Available);
+        Assert.Equal(UcsiUnavailableReasons.TransportUnavailable, system.UnavailableReason);
+        Assert.Empty(system.Connectors);
+        Assert.Empty(adapter.GetPorts());
+        Assert.Null(transport.GetConnectorStatus(1));
+        Assert.Null(transport.GetPdMessage(1, UcsiRecipient.SopPrime, UcsiPdResponse.DiscoverIdentity));
+        Assert.Null(transport.GetLiquidDetected(1));
+    }
+
+    [Fact]
+    public void GetPorts_EnumeratedConnectorWithoutResponsesDoesNotClaimPdOrConnectionState()
+    {
+        var port = Assert.Single(new UcsiAdapter(new FakeUcsiTransport()).GetPorts());
+
+        Assert.False(port.PdCapable);
+        Assert.False(port.ConnectionActive);
+        Assert.Equal("unavailable", port.Status);
+        Assert.Equal(UcsiUnavailableReasons.ConnectorDataUnavailable, port.UnavailableReason);
+        Assert.Equal("Connector status unavailable", port.Subtitle);
+        Assert.Empty(port.PowerSources);
+        Assert.Null(port.Cable);
     }
 
     [Fact]
@@ -151,6 +182,7 @@ public sealed class UcsiAdapterTests
         Assert.Equal(2, snapshot.Ports.Count);
         Assert.Equal("UsbCConnector", snapshot.Ports[0].ClassName);
         Assert.Equal("UsbHostController", snapshot.Ports[1].ClassName);
+        Assert.Equal(UcsiUnavailableReasons.PortMappingUnavailable, snapshot.Ports[1].UnavailableReason);
         Assert.Contains("\"ucsi_version\": \"2.0\"", json);
         Assert.Contains("\"liquidDetected\": true", json);
 

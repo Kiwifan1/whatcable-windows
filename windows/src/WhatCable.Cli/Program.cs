@@ -1,7 +1,4 @@
-// CLI entry point. PR 4 wires up the USB topology + power adapters via the Windows backend.
-// PR 5 adds UCSI (PDOs, e-marker); PR 6 adds the Thunderbolt chain and the video section.
-// The --legacy flag suppresses the new (non-macOS) sections for tools still consuming the
-// macOS schema.
+// The --legacy flag suppresses Windows-only sections for macOS-schema consumers.
 using WhatCable.Windows.Backend;
 
 namespace WhatCable.Cli;
@@ -70,6 +67,6 @@ internal static class Program
         Console.Error.WriteLine();
         Console.Error.WriteLine("Options:");
         Console.Error.WriteLine("  --json      Output JSON (default).");
-        Console.Error.WriteLine("  --legacy    Suppress the video and thunderbolt sections (macOS-compatible schema).");
+        Console.Error.WriteLine("  --legacy    Suppress the ucsi, video and thunderbolt sections (macOS-compatible schema).");
     }
 }

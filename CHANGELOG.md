@@ -10,7 +10,7 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased] — Windows port v1
 
-The first Windows release. A clean-sheet WinUI 3 / C# implementation (not a port of
+Windows release candidate; not yet qualified for publication. A clean-sheet WinUI 3 / C# implementation (not a port of
 the macOS Swift code), reusing the data models, decoders, and JSON shape from
 `Sources/WhatCableCore` so downstream tooling and the `cables.json` site data keep
 working across platforms. Adds a brand-new video-cable diagnostic that has no macOS
@@ -28,10 +28,13 @@ equivalent.
   HDR static metadata, VRR), and DisplayID 2.0 (DP UHBR) parsers, the
   `VideoPortSnapshot` model, the `VideoLinkDiagnostic` engine, and a
   known-video-cables table.
-- **USB-C backend, basic (PR 4).** `UsbTopologyAdapter` (SetupAPI device tree with
-  negotiated speeds) and `PowerAdapter`, wired into the CLI for a usable preview build.
-- **USB-C backend, UCSI (PR 5).** PDO / charger profiles, cable properties, alt-mode,
-  Discover Identity / Discover Modes, and the UCSI 2.0 liquid-detection notification.
+- **USB-C backend, basic (PR 4).** `UsbTopologyAdapter` (SetupAPI device tree and reported
+  speed classes, not guaranteed physical USB-C mapping or measured negotiated speeds)
+  and `PowerAdapter`, wired into the CLI.
+- **USB-C backend, UCSI (PR 5).** Models/parsers and fixtures for PDO / charger
+  profiles, cable properties, alt-mode, Discover Identity / Discover Modes, and
+  liquid detection. Live Windows transport is not implemented and reports
+  `ucsi_transport_unavailable`; detecting a controller does not supply these data.
 - **Thunderbolt + video end-to-end (PR 6).** Thunderbolt chain enumeration and the
   video backend (`QueryDisplayConfig` + EDID registry read) wired through to a new
   `video` (and `thunderbolt`) section in the CLI JSON.
@@ -43,29 +46,37 @@ equivalent.
   Run-key fallback), connect/disconnect toast notifications, and localisation
   (`en`, `hy`, `it`, `pl`, `zh-Hans`).
 - **Widgets (PR 9).** A Windows 11 Widget Provider COM server with small / medium /
-  large Adaptive Card templates, registered for the Widgets Board and (on 23H2+) the
-  lock screen. Card rendering and the app↔provider IPC live in the testable
-  `WhatCable.Widgets.Core` library.
-- **Pro tier (PR 10).** UCSI-derived pin diagrams with per-cable-class SVG,
-  a UCSI 2.0 liquid-detection banner + toast, and a system-wide WMI Power Monitor
+  large Adaptive Card templates and MSIX registration. Card rendering and the
+  app↔provider IPC live in the testable `WhatCable.Widgets.Core` library; Windows host
+  activation, refresh, and lock-screen behavior still require qualification.
+- **Pro tier (PR 10).** Pin/liquid renderers and fixture support (live UCSI input
+  unavailable), plus a system-wide WMI Power Monitor
   graph. These Pro features are **always unlocked for everyone** — there is no
   licence key to enter (`ProEntitlement.IsUnlocked` always returns `true`). Each
-  Pro feature reports an `unavailable_reason` when the hardware can't supply the data.
+  Pro feature reports an `unavailable_reason` when input is unavailable, including software limitations.
 - **Docs, website & release (PR 11).** Full user guide in `windows/README.md`
   (install, usage, troubleshooting, capability matrix), a Windows feature page on
   `whatcable.uk` (download links, capability matrix, FAQ, CLI JSON example), this
   `CHANGELOG.md`, a Windows section in `SECURITY.md`, and a tag-triggered release
-  workflow that builds and code-signs the MSIX + Inno installer artefacts.
+  workflow for x64 MSIX + Inno installer artifacts. Artifacts are unsigned unless
+  signing certificates/secrets are configured. ARM64 remains a source target.
 
 ### Compatibility notes
 
-- `whatcable-cli.exe` emits the same JSON schema as the macOS CLI, with extra `video`
-  and `thunderbolt` sections appended. Pass `--legacy` to suppress those for tooling
+- `whatcable-cli.exe` emits the same JSON schema as the macOS CLI, with extra `video`,
+  `thunderbolt`, and `ucsi` sections appended. Pass `--legacy` to suppress those for tooling
   that still consumes the macOS schema.
 - Per-lane Thunderbolt speeds are intentionally absent — there is no public Windows
   API — and each chain entry documents this with an `unavailable_reason`.
-- PD contracts, charger PDOs, cable e-marker decode, pin diagrams, and liquid
-  detection require a **UCSI-capable PC**. The USB device list and the video
-  diagnostic work without UCSI. See the capability matrix in `windows/README.md`.
+- Live PD contracts, charger PDOs, e-marker acquisition, alt-mode pin data, and liquid
+  detection remain unavailable even on UCSI-capable PCs. Fixture parsers remain
+  supported. USB topology and video queries do not require UCSI, but diagnostic
+  certainty depends on the available evidence and is not cable certification.
+- Clean Windows x64 install/uninstall/launch, CLI, signing/trust, and widget-host
+  qualification are release gates; see [`windows/README.md`](windows/README.md#release-qualification-gates).
+  Windows 10 is a source minimum, not a verified support claim. Manual release
+  workflow runs are non-publishing dry runs; maintainer approval is required before
+  pushing publishing `windows-v*` tags.
+- Windows downloads and support: [Kiwifan1/whatcable-windows](https://github.com/Kiwifan1/whatcable-windows).
 
-[Unreleased]: https://github.com/darrylmorley/whatcable/compare/main...HEAD
+[Unreleased]: https://github.com/Kiwifan1/whatcable-windows/compare/main...HEAD

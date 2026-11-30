@@ -17,16 +17,18 @@ namespace WhatCable.Windows.Backend.Ucsi;
 /// This class is the integration seam for that transport. It implements <see cref="IUcsiTransport"/>
 /// so the decode / capability-gating pipeline (<see cref="UcsiDecoder"/>, <see cref="UcsiAdapter"/>)
 /// is fully wired and exercised today via captured byte streams, and lights up the snapshot's PD /
-/// e-marker / alt-mode / liquid-detection fields the moment a real command channel is supplied —
-/// for example the small UCM passthrough filter driver that ships in a later PR. Until that channel
-/// is present the transport reports <see cref="IsAvailable"/> = <see langword="false"/> and the
+/// e-marker / alt-mode / liquid-detection fields when a real command channel is supplied.
+/// No controller discovery or live command channel is implemented here. The transport reports
+/// <see cref="IsAvailable"/> = <see langword="false"/> and the
 /// snapshot degrades gracefully (no Type-C connectors, USB host-controller ports carry their
 /// <c>unavailable_reason</c>).
 /// </para>
 /// </remarks>
-internal sealed class WindowsUcsiTransport : IUcsiTransport
+public sealed class WindowsUcsiTransport : IUcsiTransport
 {
     public bool IsAvailable => false;
+
+    public string? UnavailableReason => WhatCable.Core.UcsiUnavailableReasons.TransportUnavailable;
 
     public ushort Version => 0;
 

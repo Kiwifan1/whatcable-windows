@@ -240,6 +240,8 @@ cp .env.example .env
 
 A Windows port is in progress under [`windows/`](windows/). It's a clean-sheet WinUI 3 / C# rewrite (Apple's IOKit services have no Windows equivalents) that reuses the same data models, decoders, and JSON shape so `cables.json` and CLI tooling keep working across platforms. It also adds a new **video-cable diagnostic** for HDMI / DisplayPort / USB-C-as-DP outputs. See [`windows/README.md`](windows/README.md) for the capability matrix and per-PR plan.
 
+Windows downloads and support belong to [Kiwifan1/whatcable-windows](https://github.com/Kiwifan1/whatcable-windows). Release packaging is **x64 only** (ARM64 remains a source target), unsigned unless signing certificates are configured, and requires clean-Windows qualification plus maintainer approval before publication. Pro is always unlocked with no licensing required. Live UCSI transport is not implemented, so controller presence does not provide PD/e-marker/alt-mode pin/liquid data. USB topology and video diagnostics remain available subject to OS/driver data, without guaranteed physical port mapping or measured negotiated-speed/bottleneck certainty.
+
 ## Privacy
 
 WhatCable reads USB-C port state directly from IOKit on your Mac. All of that happens locally. Nothing is sent anywhere automatically.
