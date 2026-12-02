@@ -90,7 +90,7 @@ public static class VideoLinkDiagnostic
             return Unknown(differentTiming);
         }
 
-        var recommendation = cableLimiting ? RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType) : null;
+        var recommendation = cableLimiting ? RecommendCableForMode(targetGbps, snapshot.ConnectorType) : null;
         if (cable.TimingBudgetGbps < gpuGbps)
         {
             details.Add(gpuLimiting ? "Both ratings fall below the estimate; the cable rating is lower."
@@ -230,75 +230,20 @@ public static class VideoLinkDiagnostic
         return interfaceGbps;
     }
 
-    private static VideoCableClass? RecommendCableForMode(VideoMode mode, VideoConnectorType connectorType)
+    private static VideoCableClass? RecommendCableForMode(double targetGbps, VideoConnectorType connectorType)
     {
-        return connectorType switch
+        VideoCableClass[] candidates = connectorType switch
         {
-            VideoConnectorType.DisplayPort => RecommendDisplayPortCableForMode(mode),
-            VideoConnectorType.UsbCDisplayPort => RecommendUsbCCableForMode(mode),
-            VideoConnectorType.Thunderbolt => RecommendUsbCCableForMode(mode),
-            _ => RecommendHdmiCableForMode(mode)
+            VideoConnectorType.HDMI => new[] { VideoCableClass.HdmiStandard, VideoCableClass.HdmiHighSpeed, VideoCableClass.HdmiUltraHighSpeed },
+            VideoConnectorType.DisplayPort or VideoConnectorType.UsbCDisplayPort or VideoConnectorType.Thunderbolt =>
+                new[] { VideoCableClass.DisplayPort14, VideoCableClass.DisplayPort20Uhbr10, VideoCableClass.DisplayPort20Uhbr135, VideoCableClass.DisplayPort20Uhbr20 },
+            _ => Array.Empty<VideoCableClass>()
         };
-    }
-
-    private static VideoCableClass RecommendHdmiCableForMode(VideoMode mode)
-    {
-        bool is4K = mode.HeightPx >= 2160;
-        bool is8K = mode.HeightPx >= 4320;
-        bool highRefresh = mode.RefreshRateHz >= 120;
-
-        if (is8K || (is4K && highRefresh))
+        foreach (var candidate in candidates)
         {
-            // Need HDMI 2.1 or DP 2.0
-            return VideoCableClass.HdmiUltraHighSpeed;
+            if (GetCableRating(candidate, connectorType) is { } rating && targetGbps <= rating.TimingBudgetGbps)
+                return candidate;
         }
-        else if (is4K && mode.RefreshRateHz >= 60)
-        {
-            // Need HDMI 2.0 or DP 1.4
-            return VideoCableClass.HdmiHighSpeed;
-        }
-        else if (is4K)
-        {
-            // 4K30 - HDMI 1.4 sufficient
-            return VideoCableClass.HdmiStandard;
-        }
-        else
-        {
-            // 1080p or lower
-            return VideoCableClass.HdmiStandard;
-        }
-    }
-
-    private static VideoCableClass RecommendDisplayPortCableForMode(VideoMode mode)
-    {
-        bool is4K = mode.HeightPx >= 2160;
-        bool is8K = mode.HeightPx >= 4320;
-        bool highRefresh = mode.RefreshRateHz >= 120;
-
-        if (is8K || (is4K && highRefresh))
-        {
-            return VideoCableClass.DisplayPort20Uhbr20;
-        }
-
-        return VideoCableClass.DisplayPort14;
-    }
-
-    private static VideoCableClass RecommendUsbCCableForMode(VideoMode mode)
-    {
-        bool is4K = mode.HeightPx >= 2160;
-        bool is8K = mode.HeightPx >= 4320;
-        bool highRefresh = mode.RefreshRateHz >= 120;
-
-        if (is8K || (is4K && highRefresh))
-        {
-            return VideoCableClass.UsbC4Gen3;
-        }
-
-        if (is4K && mode.RefreshRateHz >= 60)
-        {
-            return VideoCableClass.UsbC31Gen2;
-        }
-
-        return VideoCableClass.UsbC31Gen1;
+        return null;
     }
 }

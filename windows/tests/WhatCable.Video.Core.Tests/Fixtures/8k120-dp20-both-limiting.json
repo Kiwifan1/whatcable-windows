@@ -32,6 +32,6 @@
       "GPU: AMD Radeon RX 7900 XTX",
       "Both ratings fall below the estimate; the GPU rating is lower. A cable change alone would not meet the target."
     ],
-    "recommendedCableClass": "DisplayPort20Uhbr20"
+    "recommendedCableClass": null
   }
 }

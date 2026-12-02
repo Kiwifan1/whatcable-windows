@@ -80,6 +80,24 @@ public sealed class SupportReportRendererTests
         Assert.Equal(new[] { 1, 2 }, displays.Select(row => (int)row!["ordinal"]!));
         Assert.Null(displays[1]!["activeMode"]);
         Assert.Equal("Unknown", (string?)displays[1]!["connector"]);
+        Assert.Equal("Unknown", (string?)displays[0]!["bottleneck"]);
         Assert.Equal("Unknown", (string?)displays[1]!["bottleneck"]);
+    }
+
+    [Fact]
+    public void Render_EmptyDiagnosticsAreUnknownButExplicitVerdictsArePreserved()
+    {
+        var report = new WhatCableReport
+        {
+            Video = [
+                new VideoPortReport { Diagnostic = null! },
+                new VideoPortReport { Diagnostic = new VideoLinkDiagnosticResult { Bottleneck = VideoBottleneck.None } },
+                new VideoPortReport { Diagnostic = new VideoLinkDiagnosticResult { Bottleneck = VideoBottleneck.None, Verdict = "Timings match." } },
+                new VideoPortReport { Diagnostic = new VideoLinkDiagnosticResult { Bottleneck = VideoBottleneck.Cable } },
+            ],
+        };
+        var displays = JsonNode.Parse(SupportReportRenderer.Render(report, new Version(1, 2)))!["displays"]!.AsArray();
+        Assert.Equal(new[] { "Unknown", "Unknown", "None", "Cable" },
+            displays.Select(row => (string?)row!["bottleneck"]));
     }
 }

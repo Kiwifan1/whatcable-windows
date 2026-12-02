@@ -117,6 +117,7 @@ jobs:
           -p:Platform=x64
           -p:EnableVendorGpuAdapters=false
           -p:Version=${{ steps.version.outputs.version }}
+          -p:PublishSingleFile=false
           -o publish/win-x64
 
       - name: Verify staged x64 payload
@@ -126,7 +127,8 @@ jobs:
         run: |
           $required = @(
             'WhatCable.exe', 'WhatCable.dll', 'WhatCable.runtimeconfig.json',
-            'whatcable-cli.exe', 'WhatCable.Widgets.exe', 'WhatCable.Widgets.dll',
+            'whatcable-cli.exe', 'whatcable-cli.dll', 'whatcable-cli.deps.json', 'whatcable-cli.runtimeconfig.json',
+            'WhatCable.Widgets.exe', 'WhatCable.Widgets.dll',
             'WhatCable.Widgets.deps.json', 'WhatCable.Widgets.runtimeconfig.json',
             'WhatCable.Core.dll', 'WhatCable.Video.Core.dll',
             'WhatCable.Windows.Backend.dll', 'WhatCable.Widgets.Core.dll',
@@ -146,7 +148,7 @@ jobs:
             $actual = [Reflection.AssemblyName]::GetAssemblyName($assembly).Version
             if ($actual.ToString() -cne "$env:VERSION.0") { throw "Incorrect $name assembly version: $actual" }
           }
-          foreach ($name in @('WhatCable', 'WhatCable.Widgets')) {
+          foreach ($name in @('WhatCable', 'WhatCable.Widgets', 'whatcable-cli')) {
             $config = Get-Content "publish/win-x64/$name.runtimeconfig.json" -Raw | ConvertFrom-Json
             if ($config.runtimeOptions.framework -or $config.runtimeOptions.frameworks) {
               throw "$name is framework-dependent; the release must run without an installed .NET runtime."

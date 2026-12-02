@@ -97,6 +97,63 @@ public sealed class VideoLinkDiagnosticTests
         Assert.Equal(VideoCableClass.HdmiUltraHighSpeed, diagnostic.RecommendedCableClass);
     }
 
+    [Theory]
+    [InlineData(600.0, VideoCableClass.HdmiHighSpeed)]
+    [InlineData(600.01, VideoCableClass.HdmiUltraHighSpeed)]
+    [InlineData(1777.9166666666667, VideoCableClass.HdmiUltraHighSpeed)]
+    [InlineData(1778.0, null)]
+    public void Analyze_HdmiRecommendationUsesPixelClockBudget(double pixelClockMhz, VideoCableClass? expected)
+    {
+        var diagnostic = VideoLinkDiagnostic.Analyze(new VideoPortSnapshot
+        {
+            ConnectorType = VideoConnectorType.HDMI,
+            ActiveMode = new VideoMode { WidthPx = 1920, HeightPx = 1080, RefreshRateHz = 60 },
+            SinkMaxMode = new VideoMode { WidthPx = 2560, HeightPx = 1440, RefreshRateHz = 144, PixelClockMhz = pixelClockMhz },
+            AdvertisedCableClass = VideoCableClass.HdmiStandard,
+            SourceGpuCaps = new GpuCapabilities { MaxHdmiGen = "2.1" }
+        });
+
+        Assert.Equal(VideoBottleneck.Cable, diagnostic.Bottleneck);
+        Assert.Equal(expected, diagnostic.RecommendedCableClass);
+    }
+
+    [Fact]
+    public void Analyze_Hdmi1440p144RecommendationUsesEstimatedBandwidth()
+    {
+        var diagnostic = VideoLinkDiagnostic.Analyze(new VideoPortSnapshot
+        {
+            ConnectorType = VideoConnectorType.HDMI,
+            ActiveMode = new VideoMode { WidthPx = 1920, HeightPx = 1080, RefreshRateHz = 60 },
+            SinkMaxMode = new VideoMode { WidthPx = 2560, HeightPx = 1440, RefreshRateHz = 144 },
+            AdvertisedCableClass = VideoCableClass.HdmiHighSpeed,
+            SourceGpuCaps = new GpuCapabilities { MaxHdmiGen = "2.1" }
+        });
+
+        Assert.Equal(VideoBottleneck.Cable, diagnostic.Bottleneck);
+        Assert.Equal(VideoCableClass.HdmiUltraHighSpeed, diagnostic.RecommendedCableClass);
+    }
+
+    [Theory]
+    [InlineData(VideoConnectorType.DisplayPort, 1616.25, VideoCableClass.DisplayPort20Uhbr10)]
+    [InlineData(VideoConnectorType.UsbCDisplayPort, 1616.26, VideoCableClass.DisplayPort20Uhbr135)]
+    [InlineData(VideoConnectorType.DisplayPort, 2181.67, VideoCableClass.DisplayPort20Uhbr20)]
+    [InlineData(VideoConnectorType.DisplayPort, 3232.51, null)]
+    public void Analyze_DisplayPortRecommendationUsesPayloadBudget(
+        VideoConnectorType connector, double pixelClockMhz, VideoCableClass? expected)
+    {
+        var diagnostic = VideoLinkDiagnostic.Analyze(new VideoPortSnapshot
+        {
+            ConnectorType = connector,
+            ActiveMode = new VideoMode { WidthPx = 1920, HeightPx = 1080, RefreshRateHz = 60 },
+            SinkMaxMode = new VideoMode { WidthPx = 3840, HeightPx = 2160, RefreshRateHz = 120, PixelClockMhz = pixelClockMhz },
+            AdvertisedCableClass = VideoCableClass.DisplayPort14,
+            SourceGpuCaps = new GpuCapabilities { MaxDisplayPortGen = "2.0" }
+        });
+
+        Assert.Equal(VideoBottleneck.Cable, diagnostic.Bottleneck);
+        Assert.Equal(expected, diagnostic.RecommendedCableClass);
+    }
+
     [Fact]
     public void Analyze_GpuLimiting_ReturnsSourceBottleneck()
     {
@@ -182,7 +239,7 @@ public sealed class VideoLinkDiagnosticTests
     }
 
     [Fact]
-    public void Analyze_DisplayPortBothLimiting_RecommendsDisplayPortCableClass()
+    public void Analyze_DisplayPortBothLimiting_NoCableMeetsTarget()
     {
         var snapshot = new VideoPortSnapshot
         {
@@ -197,7 +254,7 @@ public sealed class VideoLinkDiagnosticTests
 
         Assert.NotNull(diagnostic);
         Assert.Equal(VideoBottleneck.Source, diagnostic.Bottleneck);
-        Assert.Equal(VideoCableClass.DisplayPort20Uhbr20, diagnostic.RecommendedCableClass);
+        Assert.Null(diagnostic.RecommendedCableClass);
     }
 
     [Fact]
@@ -317,7 +374,7 @@ public sealed class VideoLinkDiagnosticTests
         if (expected == VideoBottleneck.Unknown)
             AssertInconclusive(diagnostic);
         else
-            Assert.Equal(VideoCableClass.DisplayPort20Uhbr20, diagnostic.RecommendedCableClass);
+            Assert.Equal(VideoCableClass.DisplayPort20Uhbr10, diagnostic.RecommendedCableClass);
     }
 
     [Fact]

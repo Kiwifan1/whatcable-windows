@@ -2,6 +2,12 @@
 . "$PSScriptRoot/../scripts/release/Promotion.ps1"
 . "$PSScriptRoot/../scripts/release/InnoSetup.ps1"
 
+$releaseWorkflow = Get-Content "$PSScriptRoot/../../.github/workflows/windows-release.yml" -Raw
+if ($releaseWorkflow -notmatch '(?s)- name: Publish CLI \(self-contained, x64\).*?-p:PublishSingleFile=false\s+-o publish/win-x64' -or
+    $releaseWorkflow -notmatch "'whatcable-cli.dll'") {
+    throw 'Candidate CLI publish must produce the loose assembly required for version validation.'
+}
+
 function Assert-Rejected {
     param([string] $Reason, [scriptblock] $Action)
     try { $null = & $Action }

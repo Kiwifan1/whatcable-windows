@@ -39,7 +39,10 @@ public static class SupportReportRenderer
                     heightPx = mode.HeightPx,
                     refreshRateHz = double.IsFinite(mode.RefreshRateHz) && mode.RefreshRateHz > 0 ? (double?)mode.RefreshRateHz : null,
                 } : null,
-                bottleneck = Enum.GetName(display.Diagnostic.Bottleneck) ?? nameof(VideoBottleneck.Unknown),
+                bottleneck = display.Diagnostic is { } diagnostic &&
+                    (diagnostic.Bottleneck != VideoBottleneck.None || !string.IsNullOrWhiteSpace(diagnostic.Verdict))
+                    ? Enum.GetName(diagnostic.Bottleneck) ?? nameof(VideoBottleneck.Unknown)
+                    : nameof(VideoBottleneck.Unknown),
             }),
             thunderboltDeviceCount = report.Thunderbolt.Count,
         };
