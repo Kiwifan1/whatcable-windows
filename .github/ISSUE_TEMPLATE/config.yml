@@ -1,6 +1,6 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Question / general discussion
+  - name: Upstream macOS questions and discussion
     url: https://github.com/darrylmorley/whatcable/discussions
     about: |
       For "how do I…" questions, ideas not ready for a feature request,

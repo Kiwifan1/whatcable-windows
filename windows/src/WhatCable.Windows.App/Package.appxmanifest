@@ -23,7 +23,11 @@
   </Dependencies>
 
   <Resources>
-    <Resource Language="en-GB" />
+    <Resource Language="en" />
+    <Resource Language="hy" />
+    <Resource Language="it" />
+    <Resource Language="pl" />
+    <Resource Language="zh-Hans" />
   </Resources>
 
   <Applications>

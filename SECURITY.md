@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security vulnerabilities **privately**, not in a public issue.
+Please report security vulnerabilities **privately**, not in a public issue. For the Windows app, CLI, installer or this fork's workflows, use the [Windows fork's security page](https://github.com/Kiwifan1/whatcable-windows/security). The contacts below are for the upstream macOS project.
 
 - Use GitHub's [private vulnerability reporting](https://github.com/darrylmorley/whatcable/security/advisories/new)
   ("Report a vulnerability" under the repository's **Security** tab), or
@@ -31,33 +31,41 @@ open a pre-filled GitHub issue in your browser that *you* choose to submit.
 The Windows port (`windows/`) is a clean-sheet WinUI 3 / C# application plus a
 `whatcable-cli.exe`. Security-relevant properties:
 
+- **Windows vulnerability reports.** Report privately through the
+  [Windows fork's security page](https://github.com/Kiwifan1/whatcable-windows/security).
+  If private reporting is unavailable, contact the fork maintainer through the
+  [maintainer profile](https://github.com/Kiwifan1); do not post exploit details publicly.
 - **Distribution & signing.** Official binaries are published only on the
-  [GitHub Releases page](https://github.com/darrylmorley/whatcable/releases). Release
-  artefacts (the MSIX package and the Inno Setup installer) are produced by the
-  tagged `windows-release` GitHub Actions workflow and **code-signed** with the
-  project's certificate when signing secrets are configured. Verify the publisher in
-  the file's **Digital Signatures** properties before running, and prefer the MSIX,
-  whose signature Windows validates at install time. Do not run builds obtained from
-  any other source.
+  [Windows fork Releases page](https://github.com/Kiwifan1/whatcable-windows/releases). Release
+  candidates are built once and promoted only after clean-Windows qualification and
+  maintainer approval. Compare the downloaded EXE's SHA-256 with its entry in
+  `SHA256SUMS.txt` on that release. A matching digest does not authenticate a
+  publisher. Unsigned EXEs must be labeled; a signing **failure** is not grounds
+  to release an unsigned substitute. MSIX is public only after trusted signing
+  and widget qualification. Verify the publisher of signed builds; never bypass
+  signature validation or trust unknown certificates.
 - **No elevation, no driver.** The app and CLI run as the current user. They do not
   install a kernel driver and do not require administrator rights to read USB-C,
   power, Thunderbolt, or display state. The Inno installer requests elevation only to
   write to `Program Files`; the in-app launch-at-login toggle uses a per-user
   `StartupTask` / Run key, never a machine-wide service.
 - **Read-only hardware access.** Diagnostics use read-only system APIs (SetupAPI,
-  UCSI `IOCTL`s, `QueryDisplayConfig`, the EDID registry, WMI battery counters, and
+  `QueryDisplayConfig`, the EDID registry, WMI battery counters, and
   optional vendor GPU SDKs). The app does not write to device firmware or change any
-  negotiated contract.
+  negotiated contract. Live UCSI transport is not implemented
+  (`ucsi_transport_unavailable`); controller presence does not provide PD/e-marker,
+  alt-mode pin, or liquid data. Parser fixtures are not live hardware access.
 - **Optional vendor SDKs.** NVAPI / AMD ADL / Intel IGCL adapters are dynamically
   loaded only when present and only when the build was compiled with
-  `EnableVendorGpuAdapters`. CI builds ship with them disabled.
-- **No telemetry / network calls.** Neither the app nor the CLI phones home. Pro
-  licensing is validated **offline** from a Crockford base-32 key
-  (`WCPRO-XXXXX-XXXXX-XXXXX`); there is no licence server. Settings and the licence
-  are stored in the user's local profile.
-- **CLI output is safe to share.** `whatcable-cli snapshot` JSON contains device
-  names, link speeds, and USB vendor/product IDs — no credentials or personal
-  documents — so it is safe to attach to a bug report.
+  `EnableVendorGpuAdapters`. CI and x64 release candidates leave them disabled.
+- **No telemetry / network calls.** Neither the app nor the CLI phones home.
+  Windows Pro is always unlocked: no licence key, activation, or licensing server
+  is required. Settings are stored in the user's local profile.
+- **Review CLI output before sharing.** Use `whatcable-cli support-report` for an
+  optional [Windows bug report](https://github.com/Kiwifan1/whatcable-windows/issues/new?template=windows-bug.yml).
+  It writes only a local summary of allowlisted fields, without names, serials,
+  persistent identifiers or raw diagnostics. Hardware combinations can still
+  be distinctive. Neither `snapshot` nor `snapshot --legacy` redacts identifiers.
 
 If you find a way for any of the above to read or write data it shouldn't, or to
 escalate privileges, please report it privately as described above.

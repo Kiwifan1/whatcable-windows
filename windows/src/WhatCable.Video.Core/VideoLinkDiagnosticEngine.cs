@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace WhatCable.Video.Core;
 
@@ -10,217 +9,111 @@ namespace WhatCable.Video.Core;
 public static class VideoLinkDiagnostic
 {
     /// <summary>
-    /// Analyze a video port snapshot and determine the bottleneck.
+    /// Compare the observed timing with the display's advertised timing. Attribute a limit
+    /// only when independent cable and source capabilities support that conclusion.
     /// </summary>
-    public static VideoLinkDiagnosticResult Analyze(VideoPortSnapshot snapshot)
+    public static VideoLinkDiagnosticResult Analyze(VideoPortSnapshot? snapshot)
     {
-        if (snapshot == null)
-        {
-            return new VideoLinkDiagnosticResult
-            {
-                Bottleneck = VideoBottleneck.Unknown,
-                Verdict = "No video port information available."
-            };
-        }
-
         var details = new List<string>();
-        VideoBottleneck bottleneck = VideoBottleneck.Unknown;
-        VideoCableClass? recommendedCableClass = null;
+        VideoLinkDiagnosticResult Result(VideoBottleneck bottleneck, string verdict, VideoCableClass? recommendation = null)
+            => new()
+            {
+                Bottleneck = bottleneck,
+                Verdict = verdict,
+                Details = details,
+                RecommendedCableClass = recommendation
+            };
 
-        // Extract capabilities from snapshot
+        VideoLinkDiagnosticResult Unknown(string observation) => Result(VideoBottleneck.Unknown,
+            $"{observation} The cause is unknown. Check the selected display and refresh rate in Windows Settings > System > Display > Advanced display.");
+
+        if (snapshot is null)
+            return Unknown("No video port information available.");
+
         var activeMode = snapshot.ActiveMode;
         var sinkMaxMode = snapshot.SinkMaxMode;
-        var cableClass = snapshot.AdvertisedCableClass;
-        var gpuCaps = snapshot.SourceGpuCaps;
-        var edid = snapshot.EdidParsed;
-
-        // If no active mode, check if there's a connection issue
-        if (activeMode == null)
-        {
-            if (sinkMaxMode != null)
-            {
-                bottleneck = VideoBottleneck.Cable;
-                details.Add("No active video signal detected.");
-                details.Add($"Display supports up to {FormatMode(sinkMaxMode)}.");
-                recommendedCableClass = RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType);
-                return BuildDiagnostic(bottleneck, details, recommendedCableClass);
-            }
-            else
-            {
-                bottleneck = VideoBottleneck.Unknown;
-                details.Add("No display connected or EDID not readable.");
-                return BuildDiagnostic(bottleneck, details, recommendedCableClass);
-            }
-        }
-
-        // Add active mode info
-        details.Add($"Active mode: {FormatMode(activeMode)}");
-
-        // Determine display capabilities
-        if (sinkMaxMode != null)
-        {
-            details.Add($"Display maximum: {FormatMode(sinkMaxMode)}");
-        }
-
-        // Calculate required throughput for active and max modes in Gbps.
-        double activeBandwidthGbps = CalculateRequiredBandwidthGbps(activeMode);
-        double? maxSinkBandwidthGbps = sinkMaxMode != null ? CalculateRequiredBandwidthGbps(sinkMaxMode) : null;
-
-        // Check if active mode matches sink capability
-        bool runningAtMaxSinkCapability = false;
-        if (sinkMaxMode != null)
-        {
-            runningAtMaxSinkCapability = ModesAreEquivalent(activeMode, sinkMaxMode);
-        }
-
-        // Determine cable capability
-        double? cableBandwidthGbps = GetCableBandwidthGbps(cableClass, snapshot.ConnectorType);
-        if (cableClass.HasValue)
-        {
-            details.Add($"Cable class: {cableClass.Value}");
-        }
-
-        // A vendor GPU SDK (NVAPI / AMD ADL / Intel IGCL) can report the *measured* negotiated
-        // link rate, which is authoritative over the advertised cable class. When present it
-        // both supplies a link capacity and lets us state confidently whether a lower-than-max
-        // active mode is link-limited or an intentional selection.
-        double? vendorLinkGbps = GetVendorLinkBandwidthGbps(snapshot);
-        bool haveMeasuredLink = vendorLinkGbps.HasValue;
+        details.Add(activeMode is null ? "No active video signal was reported." : $"Active mode: {FormatMode(activeMode)}");
+        details.Add(sinkMaxMode is null ? "No advertised display timing was reported." : $"Display maximum: {FormatMode(sinkMaxMode)}");
+        if (snapshot.AdvertisedCableClass is { } cableClass)
+            details.Add($"Cable class: {cableClass}");
         if (snapshot.VendorGpuLink is { } vendorLink)
-        {
             AddVendorLinkDetails(details, vendorLink);
-            if (haveMeasuredLink)
-            {
-                // Take the higher of the advertised cable class and the measured link so that
-                // a transiently-renegotiated-down or conservatively-trained link never turns
-                // a correctly-"Sink" verdict into a spurious "Cable limited" verdict.
-                cableBandwidthGbps = Math.Max(cableBandwidthGbps ?? 0, vendorLinkGbps!.Value);
-            }
-        }
-
-        // Determine GPU capability
-        double? gpuBandwidthGbps = GetGpuBandwidthGbps(gpuCaps, snapshot.ConnectorType);
+        var gpuCaps = snapshot.SourceGpuCaps;
         if (gpuCaps != null && !string.IsNullOrEmpty(gpuCaps.Model))
-        {
             details.Add($"GPU: {gpuCaps.Vendor} {gpuCaps.Model}");
+
+        if (activeMode is null)
+        {
+            return Unknown(sinkMaxMode is null
+                ? "No active video signal or advertised display timing was reported."
+                : "The display advertises a timing, but Windows reports no active video signal.");
+        }
+        if (sinkMaxMode is null)
+            return Unknown("No advertised display timing is available to compare with the active mode.");
+        if (!HasCompleteTiming(activeMode) || !HasCompleteTiming(sinkMaxMode))
+            return Unknown("The active and advertised timings could not be fully compared.");
+        if (ModesAreEquivalent(activeMode, sinkMaxMode))
+        {
+            return Result(VideoBottleneck.None, "The active mode matches the display's highest reported timing.");
         }
 
-        // Analyze bottleneck
-        if (runningAtMaxSinkCapability)
+        const string differentTiming = "The active mode differs from the display's highest advertised timing.";
+        if (GetCableRating(snapshot.AdvertisedCableClass, snapshot.ConnectorType) is not { } cable ||
+            GetGpuBandwidthGbps(gpuCaps, snapshot.ConnectorType) is not { } gpuGbps)
         {
-            // Running at display's max capability - this is optimal
-            bottleneck = VideoBottleneck.None;
-            details.Add("Running at display's maximum capability. Optimal configuration.");
-        }
-        else if (sinkMaxMode != null && maxSinkBandwidthGbps.HasValue)
-        {
-            // Not running at max sink capability - determine why
-            bool cableLimiting = cableBandwidthGbps.HasValue && maxSinkBandwidthGbps.Value > cableBandwidthGbps.Value * 0.9;
-            bool gpuLimiting = gpuBandwidthGbps.HasValue && maxSinkBandwidthGbps.Value > gpuBandwidthGbps.Value * 0.9;
-
-            if (cableLimiting && !gpuLimiting)
-            {
-                bottleneck = VideoBottleneck.Cable;
-                details.Add($"Cable limits to {FormatMode(activeMode)}. Display supports {FormatMode(sinkMaxMode)}.");
-                recommendedCableClass = RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType);
-            }
-            else if (gpuLimiting && !cableLimiting)
-            {
-                bottleneck = VideoBottleneck.Source;
-                details.Add($"GPU limits to {FormatMode(activeMode)}. Display supports {FormatMode(sinkMaxMode)}.");
-            }
-            else if (cableLimiting && gpuLimiting)
-            {
-                // Both limiting - choose the more restrictive
-                if (cableBandwidthGbps.HasValue && gpuBandwidthGbps.HasValue)
-                {
-                    if (cableBandwidthGbps.Value < gpuBandwidthGbps.Value)
-                    {
-                        bottleneck = VideoBottleneck.Cable;
-                        details.Add($"Cable is primary bottleneck. GPU also limiting.");
-                        recommendedCableClass = RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType);
-                    }
-                    else
-                    {
-                        bottleneck = VideoBottleneck.Source;
-                        details.Add($"GPU is primary bottleneck. Cable also limiting.");
-                        recommendedCableClass = RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType);
-                    }
-                }
-                else
-                {
-                    bottleneck = VideoBottleneck.Unknown;
-                    details.Add($"Not running at display maximum. Bottleneck unclear.");
-                }
-            }
-            else
-            {
-                // Display supports more than the active mode. If we have cable and/or GPU
-                // and GPU capability data showing headroom, the lower mode is a user/OS
-                // selection (the sink itself is not the limit). If either component limit
-                // is unknown, we cannot distinguish sink/user choice from cable/source
-                // limitations, so report that explicitly.
-                bool haveBothComponentCaps = cableBandwidthGbps.HasValue && gpuBandwidthGbps.HasValue;
-                if (haveBothComponentCaps || haveMeasuredLink)
-                {
-                    bottleneck = VideoBottleneck.Sink;
-                    details.Add($"Display reports {FormatMode(sinkMaxMode)} capability but not active.");
-                    if (haveMeasuredLink)
-                    {
-                        details.Add("Vendor GPU SDK reports the link can carry the display's maximum mode; the lower active mode is an intentional user or OS selection.");
-                    }
-                    else
-                    {
-                        details.Add("This may be a user setting or OS limitation.");
-                    }
-                }
-                else
-                {
-                    bottleneck = VideoBottleneck.Unknown;
-                    details.Add($"Sink advertises {FormatMode(sinkMaxMode)}; active mode is {FormatMode(activeMode)} -- cable or source limited.");
-                    recommendedCableClass = RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType);
-                    return BuildDiagnostic(bottleneck, details, recommendedCableClass,
-                        "⚠ Cable or source is limiting the video link. The display advertises a higher mode than is active.");
-                }
-            }
-        }
-        else
-        {
-            // No sink max mode info
-            bottleneck = VideoBottleneck.Unknown;
-            details.Add("Insufficient information to determine bottleneck.");
+            return Unknown(differentTiming);
         }
 
-        return BuildDiagnostic(bottleneck, details, recommendedCableClass);
-    }
+        // These estimates assume uncompressed 8-bit RGB. A blanking allowance is an estimate,
+        // not an observation that can disprove a rating; only the active pixels are certain.
+        double activeGbps = CalculateRequiredBandwidthGbps(activeMode);
+        double targetGbps = CalculateRequiredBandwidthGbps(sinkMaxMode);
+        double activeFloorGbps = activeMode.PixelClockMhz is > 0 ? activeGbps : activeGbps / EstimatedBlankingFactor;
+        double lowerRatingGbps = Math.Min(cable.TimingBudgetGbps, gpuGbps);
+        bool activeFitsRatings = activeFloorGbps > 0 && activeFloorGbps <= lowerRatingGbps;
+        bool targetExceedsRating = targetGbps > activeGbps && targetGbps > lowerRatingGbps;
+        if (!activeFitsRatings || !targetExceedsRating || snapshot.VendorGpuLink?.DscEnabled == true)
+            return Unknown(differentTiming);
 
-    private static VideoLinkDiagnosticResult BuildDiagnostic(VideoBottleneck bottleneck, List<string> details, VideoCableClass? recommendedCableClass, string? verdictOverride = null)
-    {
-        string verdict = verdictOverride ?? bottleneck switch
+        bool cableLimiting = targetGbps > cable.TimingBudgetGbps;
+        bool gpuLimiting = targetGbps > gpuGbps;
+        // A negotiated rate is not a cable rating. It can contradict a suspected cable
+        // ceiling, but a slower link never supplies evidence that the cable is at its limit.
+        if (cableLimiting && snapshot.VendorGpuLink?.TotalLinkBandwidthGbps > cable.RawLinkGbps)
         {
-            VideoBottleneck.None => "✓ Optimal configuration - running at display's maximum capability.",
-            VideoBottleneck.Cable => "⚠ Cable is limiting the video link. Consider upgrading the cable.",
-            VideoBottleneck.Source => "⚠ GPU/source is limiting the video link. Hardware upgrade needed for higher modes.",
-            VideoBottleneck.Sink => "ℹ Display is the limiting factor or mode selection is intentional.",
-            _ => "? Unable to determine what's limiting the video link."
-        };
+            details.Add("The negotiated link rate exceeds the nominal rate for the advertised cable class.");
+            return Unknown(differentTiming);
+        }
+        if (cable.TimingBudgetGbps == gpuGbps)
+        {
+            details.Add("Both reported ratings fall below the estimate for the advertised timing; neither identifies a single bottleneck.");
+            return Unknown(differentTiming);
+        }
 
-        return new VideoLinkDiagnosticResult
+        var recommendation = cableLimiting ? RecommendCableForMode(sinkMaxMode, snapshot.ConnectorType) : null;
+        if (cable.TimingBudgetGbps < gpuGbps)
         {
-            Bottleneck = bottleneck,
-            Verdict = verdict,
-            Details = details,
-            RecommendedCableClass = recommendedCableClass
-        };
+            details.Add(gpuLimiting ? "Both ratings fall below the estimate; the cable rating is lower."
+                : "The reported GPU capability meets the estimate for this timing.");
+            return Result(VideoBottleneck.Cable, "⚠ Cable class is below the estimated bandwidth for the advertised mode (uncompressed 8-bit RGB).", recommendation);
+        }
+
+        details.Add(cableLimiting ? "Both ratings fall below the estimate; the GPU rating is lower. A cable change alone would not meet the target."
+            : "The advertised cable class meets the estimate for this timing.");
+        return Result(VideoBottleneck.Source, "⚠ GPU capability is below the estimated bandwidth for the advertised mode (uncompressed 8-bit RGB).", recommendation);
     }
 
     private static string FormatMode(VideoMode mode)
     {
-        string resolution = $"{mode.WidthPx}×{mode.HeightPx}";
-        string refresh = $"{mode.RefreshRateHz:F0}Hz";
+        string resolution = mode.WidthPx > 0 && mode.HeightPx > 0 ? $"{mode.WidthPx}×{mode.HeightPx}" : "resolution not reported";
+        string refresh = HasRefreshRate(mode) ? $"{mode.RefreshRateHz:0.###}Hz" : "refresh rate not reported";
         string interlaced = mode.Interlaced ? "i" : "";
         return $"{resolution}@{refresh}{interlaced}";
     }
+
+    private static bool HasRefreshRate(VideoMode mode) => mode.RefreshRateHz > 0 && !double.IsInfinity(mode.RefreshRateHz);
+
+    private static bool HasCompleteTiming(VideoMode mode) => mode.WidthPx > 0 && mode.HeightPx > 0 && HasRefreshRate(mode);
 
     private static bool ModesAreEquivalent(VideoMode a, VideoMode b)
     {
@@ -231,75 +124,40 @@ public static class VideoLinkDiagnostic
     }
 
     private const double BitsPerPixelRgb8Bit = 24.0;
-
-    // Line-coding efficiencies used to convert a raw negotiated link rate into effective
-    // payload bandwidth, comparable to CalculateRequiredBandwidthGbps and the cable-class table.
-    private const double HdmiFrlEfficiency = 16.0 / 18.0;   // HDMI 2.1 FRL 16b/18b coding (~88.9%).
-    private const double DpUhbrEfficiency = 128.0 / 132.0;  // DisplayPort 2.0 UHBR 128b/132b coding (~96.97%).
-    private const double DpHbrEfficiency = 0.8;             // DisplayPort HBR/HBR2/HBR3 8b/10b coding (80%).
-
-    // Per-lane DisplayPort rate (Gbps) at or above which the link uses UHBR (128b/132b) coding.
-    private const double DpUhbrThresholdGbps = 10.0;
+    private const double EstimatedBlankingFactor = 1.25;
 
     private static double CalculateRequiredBandwidthGbps(VideoMode mode)
     {
-        if (mode.PixelClockMhz.HasValue)
+        if (mode.PixelClockMhz is { } clock and > 0)
         {
             // Pixel clock (MHz) × bits per pixel gives approximate link throughput in Gbps.
-            return (mode.PixelClockMhz.Value * BitsPerPixelRgb8Bit) / 1000.0;
+            return (clock * BitsPerPixelRgb8Bit) / 1000.0;
         }
 
         // Estimate throughput based on resolution and refresh rate.
         // Assume ~25% overhead for blanking intervals
-        double pixelsPerSecond = mode.WidthPx * mode.HeightPx * mode.RefreshRateHz;
-        double pixelClockMhz = (pixelsPerSecond * 1.25) / 1_000_000;
+        double pixelsPerSecond = (double)mode.WidthPx * mode.HeightPx * mode.RefreshRateHz;
+        double pixelClockMhz = (pixelsPerSecond * EstimatedBlankingFactor) / 1_000_000;
 
         return (pixelClockMhz * BitsPerPixelRgb8Bit) / 1000.0;
-    }
-
-    /// <summary>
-    /// Approximate effective payload bandwidth (Gbps) of the negotiated link reported by a
-    /// vendor GPU SDK, applying the line-coding efficiency for the link type so it is
-    /// comparable to <see cref="CalculateRequiredBandwidthGbps"/> and the cable-class table.
-    /// </summary>
-    private static double? GetVendorLinkBandwidthGbps(VideoPortSnapshot snapshot)
-    {
-        var link = snapshot.VendorGpuLink;
-        if (link?.TotalLinkBandwidthGbps is not { } rawGbps || rawGbps <= 0)
-        {
-            return null;
-        }
-
-        double efficiency;
-        if (link.HdmiFrlRateGbps is > 0)
-        {
-            efficiency = HdmiFrlEfficiency;
-        }
-        else if (link.DpLinkRateGbps is { } dpRate && dpRate >= DpUhbrThresholdGbps)
-        {
-            efficiency = DpUhbrEfficiency;
-        }
-        else
-        {
-            efficiency = DpHbrEfficiency;
-        }
-
-        return rawGbps * efficiency;
     }
 
     private static void AddVendorLinkDetails(List<string> details, VendorGpuLinkInfo link)
     {
         string vendor = string.IsNullOrEmpty(link.Vendor) ? "Vendor GPU SDK" : link.Vendor!;
 
+        if (link.NegotiatedLinkRateGbps is { } total and > 0)
+            details.Add($"{vendor}: negotiated link rate {total:0.##} Gbps (total).");
+
         if (link.DpLinkRateGbps is { } dpRate and > 0)
         {
-            string lanes = link.DpLaneCount is { } dpLanes and > 0 ? $" × {dpLanes} lanes" : string.Empty;
+            string lanes = link.DpLaneCount is { } dpLanes and > 0 ? $" × {dpLanes} lanes" : " (lane count not reported)";
             details.Add($"{vendor}: DP link {dpRate:0.##} Gbps/lane{lanes}.");
         }
 
         if (link.HdmiFrlRateGbps is { } frlRate and > 0)
         {
-            string lanes = link.HdmiFrlLaneCount is { } frlLanes and > 0 ? $" × {frlLanes} lanes" : string.Empty;
+            string lanes = link.HdmiFrlLaneCount is { } frlLanes and > 0 ? $" × {frlLanes} lanes" : " (lane count not reported)";
             details.Add($"{vendor}: HDMI FRL {frlRate:0.##} Gbps/lane{lanes}.");
         }
 
@@ -314,23 +172,29 @@ public static class VideoLinkDiagnostic
         }
     }
 
-    private static double? GetCableBandwidthGbps(VideoCableClass? cableClass, VideoConnectorType connectorType)
+    // Compare raw negotiated rates with raw ratings, and uncompressed timing estimates with
+    // payload budgets after line coding (TMDS/HBR 8b/10b, FRL 16b/18b, UHBR 128b/132b).
+    private static (double RawLinkGbps, double TimingBudgetGbps)? GetCableRating(VideoCableClass? cableClass, VideoConnectorType connector)
     {
-        if (!cableClass.HasValue)
+        if (connector == VideoConnectorType.HDMI)
+        {
+            return cableClass switch
+            {
+                VideoCableClass.HdmiStandard => (10.2, 8.16),
+                VideoCableClass.HdmiHighSpeed => (18, 14.4),
+                VideoCableClass.HdmiUltraHighSpeed => (48, 42.67),
+                _ => null
+            };
+        }
+        if (connector is not (VideoConnectorType.DisplayPort or VideoConnectorType.UsbCDisplayPort or VideoConnectorType.Thunderbolt))
             return null;
 
-        return cableClass.Value switch
+        return cableClass switch
         {
-            VideoCableClass.HdmiStandard => 10.2,            // HDMI 1.4
-            VideoCableClass.HdmiHighSpeed => 18.0,           // HDMI 2.0
-            VideoCableClass.HdmiUltraHighSpeed => 48.0,      // HDMI 2.1 FRL
-            VideoCableClass.DisplayPort14 => 25.92,          // DP 1.4 HBR3 effective payload
-            VideoCableClass.DisplayPort20Uhbr10 => 38.79,    // DP 2.0 UHBR10 effective payload
-            VideoCableClass.DisplayPort20Uhbr135 => 52.36,   // DP 2.0 UHBR13.5 effective payload
-            VideoCableClass.DisplayPort20Uhbr20 => 77.58,    // DP 2.0 UHBR20 effective payload
-            VideoCableClass.UsbC31Gen1 => 17.28,             // USB-C DP Alt Mode HBR2 effective payload
-            VideoCableClass.UsbC31Gen2 => 25.92,             // USB-C DP Alt Mode HBR3 effective payload
-            VideoCableClass.UsbC4Gen3 => 77.58,              // USB4 DP 2.0 class effective payload
+            VideoCableClass.DisplayPort14 => (32.4, 25.92),
+            VideoCableClass.DisplayPort20Uhbr10 => (40, 38.79),
+            VideoCableClass.DisplayPort20Uhbr135 => (54, 52.36),
+            VideoCableClass.DisplayPort20Uhbr20 => (80, 77.58),
             _ => null
         };
     }
@@ -340,35 +204,30 @@ public static class VideoLinkDiagnostic
         if (gpuCaps == null)
             return null;
 
-        // Convert pixel clock (MHz) to approximate throughput in Gbps.
-        if (gpuCaps.MaxPixelClockMhz.HasValue)
-            return (gpuCaps.MaxPixelClockMhz.Value * BitsPerPixelRgb8Bit) / 1000.0;
-
-        // Otherwise estimate from HDMI/DP generation
-        if (connectorType == VideoConnectorType.HDMI && !string.IsNullOrEmpty(gpuCaps.MaxHdmiGen))
+        double? interfaceGbps = connectorType switch
         {
-            return gpuCaps.MaxHdmiGen switch
+            VideoConnectorType.HDMI => gpuCaps.MaxHdmiGen switch
             {
-                "1.4" => 10.2,
-                "2.0" => 18.0,
-                "2.1" => 48.0,
+                "1.4" => 8.16,
+                "2.0" => 14.4,
+                "2.1" => 42.67,
                 _ => null
-            };
-        }
-
-        if ((connectorType == VideoConnectorType.DisplayPort || connectorType == VideoConnectorType.UsbCDisplayPort) &&
-            !string.IsNullOrEmpty(gpuCaps.MaxDisplayPortGen))
-        {
-            return gpuCaps.MaxDisplayPortGen switch
+            },
+            VideoConnectorType.DisplayPort or VideoConnectorType.UsbCDisplayPort => gpuCaps.MaxDisplayPortGen switch
             {
                 "1.2" => 17.28,
                 "1.4" => 25.92,
                 "2.0" => 77.58,
                 _ => null
-            };
+            },
+            _ => null
+        };
+        if (gpuCaps.MaxPixelClockMhz is { } clock and > 0)
+        {
+            double clockGbps = clock * BitsPerPixelRgb8Bit / 1000.0;
+            return interfaceGbps is { } portGbps ? Math.Min(portGbps, clockGbps) : clockGbps;
         }
-
-        return null;
+        return interfaceGbps;
     }
 
     private static VideoCableClass? RecommendCableForMode(VideoMode mode, VideoConnectorType connectorType)

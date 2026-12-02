@@ -59,7 +59,11 @@ public sealed partial class PortViewModel : ObservableObject
         TrustSignals = new ObservableCollection<TrustFlag>(port.Cable?.TrustFlags ?? Array.Empty<TrustFlag>());
 
         _ucsi = UcsiPortView.FromPort(port);
-        PinDiagram = _proUnlocked ? PinDiagramRenderer.Render(_ucsi) : null;
+        PinDiagram = _proUnlocked
+            ? port.UnavailableReason is { } reason
+                ? Pro.PinDiagram.Unavailable(reason)
+                : PinDiagramRenderer.Render(_ucsi)
+            : null;
     }
 
     private readonly UcsiPortView? _ucsi;
@@ -105,7 +109,7 @@ public sealed partial class PortViewModel : ObservableObject
     public bool IsProUnlocked => _proUnlocked;
 
     /// <summary>True when this is a UCSI connector that the pin diagram (Pro) applies to.</summary>
-    public bool SupportsPinDiagram => _ucsi is not null;
+    public bool SupportsPinDiagram => !IsUnavailable && _ucsi is { StatusAvailable: true };
 
     /// <summary>The rendered pin diagram (Pro), or null when Pro is locked.</summary>
     public PinDiagram? PinDiagram { get; }
@@ -114,7 +118,7 @@ public sealed partial class PortViewModel : ObservableObject
     public bool ShowPinDiagram => _proUnlocked && PinDiagram is { Available: true };
 
     /// <summary>True when the pin diagram is a Pro feature the user could unlock for this port.</summary>
-    public bool ShowPinDiagramUpsell => !_proUnlocked && _ucsi is { Connected: true };
+    public bool ShowPinDiagramUpsell => !_proUnlocked && SupportsPinDiagram && _ucsi is { Connected: true };
 
     /// <summary>Inline SVG markup for the pin diagram, when available.</summary>
     public string? PinDiagramSvg => ShowPinDiagram ? PinDiagram!.Svg : null;

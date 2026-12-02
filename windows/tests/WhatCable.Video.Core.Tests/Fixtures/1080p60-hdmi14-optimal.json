@@ -17,12 +17,11 @@
   "advertisedCableClass": "HdmiStandard",
   "diagnostic": {
     "bottleneck": "None",
-    "verdict": "✓ Optimal configuration - running at display's maximum capability.",
+    "verdict": "The active mode matches the display's highest reported timing.",
     "details": [
       "Active mode: 1920×1080@60Hz",
       "Display maximum: 1920×1080@60Hz",
-      "Cable class: HdmiStandard",
-      "Running at display's maximum capability. Optimal configuration."
+      "Cable class: HdmiStandard"
     ],
     "recommendedCableClass": null
   }

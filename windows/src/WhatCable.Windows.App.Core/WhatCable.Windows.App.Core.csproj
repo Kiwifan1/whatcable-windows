@@ -16,5 +16,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\WhatCable.Core\WhatCable.Core.csproj" />
+    <ProjectReference Include="..\WhatCable.Video.Core\WhatCable.Video.Core.csproj" />
   </ItemGroup>
 </Project>

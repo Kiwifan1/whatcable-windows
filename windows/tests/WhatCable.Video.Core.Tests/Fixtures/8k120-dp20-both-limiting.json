@@ -24,13 +24,13 @@
   },
   "diagnostic": {
     "bottleneck": "Source",
-    "verdict": "⚠ GPU/source is limiting the video link. Hardware upgrade needed for higher modes.",
+    "verdict": "⚠ GPU capability is below the estimated bandwidth for the advertised mode (uncompressed 8-bit RGB).",
     "details": [
       "Active mode: 3840×2160@60Hz",
       "Display maximum: 7680×4320@120Hz",
       "Cable class: DisplayPort20Uhbr20",
       "GPU: AMD Radeon RX 7900 XTX",
-      "GPU is primary bottleneck. Cable also limiting."
+      "Both ratings fall below the estimate; the GPU rating is lower. A cable change alone would not meet the target."
     ],
     "recommendedCableClass": "DisplayPort20Uhbr20"
   }

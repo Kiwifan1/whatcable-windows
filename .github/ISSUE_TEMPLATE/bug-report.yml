@@ -1,4 +1,4 @@
-name: Bug report
+name: macOS bug report
 description: WhatCable is misreporting cables, ports, charging, or device info on your Mac.
 title: "[Bug] "
 labels: ["bug"]

@@ -71,8 +71,16 @@ public static class WidgetSnapshotSummary
                 Status: p.ConnectionActive
                     ? (string.IsNullOrWhiteSpace(p.Headline) ? "Connected" : p.Headline)
                     : "Nothing connected",
-                Detail: PortDetail(p)))
+                Detail: DetailWithUnavailableReason(p)))
             .ToList();
+
+    private static string DetailWithUnavailableReason(Port port)
+    {
+        var detail = PortDetail(port);
+        return port.UnavailableReason is not { } reason
+            ? detail
+            : string.IsNullOrEmpty(detail) ? reason : $"{detail} · {reason}";
+    }
 
     private static string PortDetail(Port port)
     {

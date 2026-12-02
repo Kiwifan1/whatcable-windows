@@ -1,0 +1,35 @@
+name: Windows bug report
+description: Report a Windows tray, CLI, installer, or hardware diagnostic problem.
+title: "[Windows] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: symptom
+    attributes:
+      label: What happened?
+      description: Include the steps to reproduce, what you expected, and what the app showed.
+    validations:
+      required: true
+  - type: input
+    id: platform
+    attributes:
+      label: Windows build and architecture
+      placeholder: "e.g. Windows 11, build 26100, x64"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: WhatCable version and installation method
+      description: Use the release or candidate version, or the Git commit for a source build.
+    validations:
+      required: true
+  - type: textarea
+    id: support-report
+    attributes:
+      label: Reviewed support summary (optional)
+      description: |
+        Run `whatcable-cli.exe support-report` and review the local output before sharing.
+        It omits names, serials and persistent IDs. Skip this field if your build lacks
+        that command. Do not paste `snapshot`, `--legacy`, or raw hardware logs here.
+      render: json

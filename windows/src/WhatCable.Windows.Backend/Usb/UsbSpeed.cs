@@ -13,6 +13,8 @@ public enum UsbSpeed
     SuperSpeed,
     SuperSpeedPlus,
     SuperSpeedPlus20,
+    SuperSpeedOrHigher,
+    SuperSpeedPlusOrHigher,
 }
 
 /// <summary>Human-readable labels for <see cref="UsbSpeed"/>, matching the macOS JSON wording.</summary>
@@ -26,6 +28,8 @@ public static class UsbSpeedLabels
         UsbSpeed.SuperSpeed => "USB 3.2 Gen 1 (5 Gbps)",
         UsbSpeed.SuperSpeedPlus => "USB 3.2 Gen 2 (10 Gbps)",
         UsbSpeed.SuperSpeedPlus20 => "USB 3.2 Gen 2x2 (20 Gbps)",
+        UsbSpeed.SuperSpeedOrHigher => "SuperSpeed or higher (5 Gbps class or above)",
+        UsbSpeed.SuperSpeedPlusOrHigher => "SuperSpeedPlus or higher (10 Gbps class or above)",
         _ => "Unknown",
     };
 }

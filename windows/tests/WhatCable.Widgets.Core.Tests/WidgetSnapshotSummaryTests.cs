@@ -60,4 +60,19 @@ public sealed class WidgetSnapshotSummaryTests
         Assert.False(rows[1].Active);
         Assert.Equal("Nothing connected", rows[1].Status);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PortRows_PreservesCapabilityReasonWithoutHidingUsbConnection(bool active)
+    {
+        var port = Port("USB Host Controller", active: active) with
+        {
+            UnavailableReason = UcsiUnavailableReasons.TransportUnavailable,
+        };
+        var row = Assert.Single(WidgetSnapshotSummary.PortRows(Snapshot(null, port)));
+
+        Assert.Equal(active, row.Active);
+        Assert.Contains(UcsiUnavailableReasons.TransportUnavailable, row.Detail);
+    }
 }

@@ -31,6 +31,30 @@
   <data name="Tray_PortsSummary" xml:space="preserve">
     <value>{0} z {1} portów aktywnych</value>
   </data>
+  <data name="Tray_Displays" xml:space="preserve">
+    <value>Wyświetlacze</value>
+  </data>
+  <data name="Tray_NoDisplays" xml:space="preserve">
+    <value>Brak zgłoszonych wyświetlaczy</value>
+  </data>
+  <data name="Display_Number" xml:space="preserve">
+    <value>Wyświetlacz {0}</value>
+  </data>
+  <data name="Display_Connector" xml:space="preserve">
+    <value>Złącze: {0}</value>
+  </data>
+  <data name="Display_ActiveMode" xml:space="preserve">
+    <value>Aktywny tryb: {0}</value>
+  </data>
+  <data name="Display_RefreshRate" xml:space="preserve">
+    <value>{0:0.###} Hz</value>
+  </data>
+  <data name="Display_UnknownRefreshRate" xml:space="preserve">
+    <value>nieznana częstotliwość odświeżania</value>
+  </data>
+  <data name="Display_Verdict" xml:space="preserve">
+    <value>Ocena: {0}</value>
+  </data>
   <data name="Port_Active" xml:space="preserve">
     <value>Aktywny</value>
   </data>

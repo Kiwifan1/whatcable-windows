@@ -1,6 +1,7 @@
 using WhatCable.Windows.App.Core.Localization;
 using WhatCable.Windows.App.Core.Pro;
 using WhatCable.Windows.App.Core.ViewModels;
+using WhatCable.Core;
 using Xunit;
 
 namespace WhatCable.Windows.App.Core.Tests;
@@ -21,6 +22,35 @@ public sealed class PortViewModelProTests
         Assert.False(vm.SupportsPinDiagram);
         Assert.False(vm.ShowPinDiagram);
         Assert.False(vm.ShowPinDiagramUpsell);
+    }
+
+    [Theory]
+    [InlineData(UcsiUnavailableReasons.NotSupported)]
+    [InlineData(UcsiUnavailableReasons.TransportUnavailable)]
+    public void UnavailablePort_PreservesReasonAndDoesNotAdvertiseProDiagram(string reason)
+    {
+        var port = SnapshotFactory.Port("USB Host Controller", active: true) with { UnavailableReason = reason };
+        var unlocked = new PortViewModel(port, Localizer(), proUnlocked: true);
+        var locked = new PortViewModel(port, Localizer(), proUnlocked: false);
+
+        Assert.True(unlocked.IsUnavailable);
+        Assert.Equal(reason, unlocked.UnavailableReason);
+        Assert.Equal(reason, unlocked.PinDiagramUnavailableReason);
+        Assert.False(unlocked.ShowPinDiagram);
+        Assert.False(locked.SupportsPinDiagram);
+        Assert.False(locked.ShowPinDiagramUpsell);
+    }
+
+    [Fact]
+    public void ConnectorWithoutStatus_DoesNotClaimNothingAttachedOrUpsellPins()
+    {
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(new { versionBcd = 0x0200 });
+        var port = UcsiJson.Port("USB-C Connector 1", false, payload);
+        var unlocked = new PortViewModel(port, Localizer(), proUnlocked: true);
+
+        Assert.Equal(UcsiUnavailableReasons.ConnectorDataUnavailable, unlocked.PinDiagramUnavailableReason);
+        Assert.False(unlocked.ShowPinDiagram);
+        Assert.False(new PortViewModel(port, Localizer()).ShowPinDiagramUpsell);
     }
 
     [Fact]
