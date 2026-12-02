@@ -2,16 +2,31 @@
 permalink: /windows.html
 layout: page.njk
 title: "WhatCable for Windows"
-subtitle: "USB-C, Thunderbolt, and video-cable diagnostics — now on Windows 10 & 11."
+subtitle: "USB topology and video diagnostics — Windows x64 release candidate."
 documentTitle: "WhatCable for Windows: USB-C & Video Cable Diagnostics"
-description: "WhatCable for Windows shows USB-C cable speed, charging power, e-marker data, and a new HDMI/DisplayPort video-cable diagnostic in plain English. Free tray app and CLI for Windows 10 22H2 and Windows 11."
+description: "Free Windows tray app and CLI for USB topology, system power, and HDMI/DisplayPort diagnostics. x64 release qualification pending; live UCSI transport is not implemented."
+windowsNav:
+  primary:
+    - { label: "Windows guide", href: "https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md" }
+    - { label: "Windows CLI", href: "https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md#using-the-cli" }
+    - { label: "macOS docs", href: "/instructions" }
+    - { label: "Cables", href: "/cables" }
+    - { label: "Blog", href: "/blog" }
+  buttons:
+    - { label: "GitHub", href: "https://github.com/Kiwifan1/whatcable-windows", style: "secondary" }
+    - { label: "Windows releases", href: "https://github.com/Kiwifan1/whatcable-windows/releases", style: "accent" }
+  footer:
+    - { label: "Windows guide", href: "https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md" }
+    - { label: "Windows support", href: "https://github.com/Kiwifan1/whatcable-windows/issues" }
+    - { label: "Windows security", href: "https://github.com/Kiwifan1/whatcable-windows/security" }
+    - { label: "View Windows source on GitHub", href: "https://github.com/Kiwifan1/whatcable-windows" }
 extraHead: |
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
     "name": "WhatCable for Windows",
-    "operatingSystem": "Windows 10 22H2, Windows 11",
+    "operatingSystem": "Windows 11 (x64 release qualification pending)",
     "applicationCategory": "UtilitiesApplication",
     "description": "USB-C cable, Thunderbolt, and HDMI/DisplayPort video-cable diagnostics for Windows. Tray app and CLI.",
     "url": "https://www.whatcable.uk/windows",
@@ -65,53 +80,51 @@ extraHead: |
 
 <p>
   <strong>WhatCable for Windows</strong> is a clean-sheet rewrite of the macOS app for
-  Windows 10 22H2 and Windows 11. It explains what each USB-C port is actually doing —
-  link speed, charging state, and (on supported PCs) the power contract and cable
-  e-marker — in plain English. It also adds a brand-new <strong>video-cable
+  Windows. It reports USB device topology and system charging state; topology is not
+  a guaranteed physical USB-C port map, and reported speed classes are not measured
+  negotiated link rates. It also adds a <strong>video-cable
   diagnostic</strong> for HDMI, DisplayPort, and USB-C-as-DisplayPort outputs that has
   no macOS equivalent.
 </p>
 
 <div class="win-cta">
-  <a class="button accent" href="https://github.com/darrylmorley/whatcable/releases/latest">Download installer</a>
-  <a class="button secondary" href="https://github.com/darrylmorley/whatcable/releases/latest">Get the MSIX package</a>
-  <a class="button secondary" href="/cli">CLI docs</a>
+  <a class="button accent" href="https://github.com/Kiwifan1/whatcable-windows/releases">Windows releases</a>
+  <a class="button secondary" href="https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md">Windows install &amp; CLI guide</a>
+  <a class="button secondary" href="https://github.com/Kiwifan1/whatcable-windows/issues">Windows support</a>
 </div>
-<p class="win-cta-note">Free. Windows 10 22H2 or Windows 11 (widgets need Windows 11 22H2+). x64 &amp; ARM64. No driver install.</p>
+<p class="win-cta-note">Free; no licence or WhatCable driver required. The first release targets Windows 11 x64. Clean-machine qualification is pending; Windows 10 and native ARM64 are not qualified.</p>
+<p><strong>Release gate:</strong> no publication before clean-machine qualification and explicit maintainer approval. Live UCSI transport is not implemented, even on a UCSI-capable PC.</p>
 
 <h2>What you get</h2>
 <ul>
-  <li><strong>Tray app.</strong> A system-tray popover that lists every USB-C port: what's plugged in, the negotiated link speed, the charging state, and — on UCSI-capable PCs — the power contract and decoded cable e-marker.</li>
-  <li><strong>Video-cable diagnostic (new).</strong> For every HDMI / DisplayPort / USB-C-DP output it shows the connector, the active mode, the display's maximum capability, and a "what's limiting the link" verdict derived from EDID / CTA-861 / DisplayID.</li>
-  <li><strong>Command-line tool.</strong> <code>whatcable-cli.exe</code> emits JSON that's schema-compatible with the macOS CLI, plus extra <code>video</code> and <code>thunderbolt</code> sections.</li>
-  <li><strong>Windows 11 widgets.</strong> Small / medium / large Adaptive Card widgets for the Widgets Board and the lock screen.</li>
-  <li><strong>Pro tier.</strong> Pin diagrams, a liquid-detection indicator, and a live system-wide Power Monitor graph, unlocked with an offline licence key.</li>
+  <li><strong>Tray app.</strong> A system-tray popover showing available USB controller/device topology and system battery/AC state, without promising per-port mapping or live PD data.</li>
+  <li><strong>Display diagnostics.</strong> The tray and CLI show each reported connector, active mode and verdict. A display advertising a higher mode does not prove a cable fault. Check Windows Advanced display before replacing anything.</li>
+  <li><strong>Command-line tool.</strong> <code>whatcable-cli.exe</code> emits JSON that's schema-compatible with the macOS CLI, plus extra <code>video</code>, <code>thunderbolt</code>, and <code>ucsi</code> sections.</li>
+  <li><strong>Windows 11 widget implementation.</strong> Small / medium / large Adaptive Cards; packaged activation, updates, and lock-screen availability need host-specific qualification.</li>
+  <li><strong>Pro tier.</strong> Always unlocked, with no licence key or activation. System-wide WMI Power Monitor; pin/liquid renderers and fixtures exist, but live UCSI input is unavailable.</li>
 </ul>
 
 <h2>Install</h2>
 <h3>Installer (recommended)</h3>
 <p>
   Download <code>WhatCable-Setup-&lt;version&gt;.exe</code> from the
-  <a href="https://github.com/darrylmorley/whatcable/releases/latest">Releases page</a>
-  and run it. It installs the tray app and the CLI, and adds a Start-menu entry.
+  <a href="https://github.com/Kiwifan1/whatcable-windows/releases">Windows fork Releases page</a>
+  after a qualified release is available. Compare its digest from <code>Get-FileHash -Algorithm SHA256</code> with the matching filename in that release's <code>SHA256SUMS.txt</code>. Stop on a mismatch. Unsigned EXEs are labeled; a checksum does not authenticate a publisher. The x64 installer installs the tray app and CLI, and adds a Start-menu entry.
   Launch-at-login is controlled inside the app under <strong>Settings → Launch at login</strong>.
+  Uninstall through <strong>Settings → Apps → WhatCable</strong>.
 </p>
 <h3>MSIX package</h3>
 <p>
-  Prefer a packaged install? Download <code>WhatCable-&lt;version&gt;.msix</code>, double-click
-  it, and confirm in the App Installer dialog. The MSIX is required for the Windows 11
-  widgets, because they're registered through the package manifest. The package is
-  code-signed; on a machine that doesn't yet trust the certificate, export the signing
-  certificate as a Base-64 X.509 <code>.cer</code> from the package's digital-signature
-  details and install it into <strong>Local Machine → Trusted People</strong> first.
+  An MSIX is published only after trusted signing, clean installation and real widget activation have been verified.
+  Otherwise it stays a build preview. The EXE does not register widgets. Do not bypass signature checks or trust an unknown certificate.
 </p>
 
 <h2>What works on your hardware</h2>
 <p>
-  How much detail you see depends on your PC. A USB-C <strong>device list with negotiated
-  speeds</strong> and the <strong>video diagnostic</strong> work everywhere. Power-delivery,
-  e-marker, and pin-diagram detail need a <strong>UCSI-capable PC</strong> (most 2019-or-newer
-  laptops). The full breakdown:
+  USB topology and video queries are independent of UCSI, but their detail depends on
+  Windows, drivers, and accessible display data. <strong>Live UCSI transport is not
+  implemented</strong>: controller presence cannot supply PD, e-marker, alt-mode pin,
+  or liquid data. Parser/fixture support is retained and is not live hardware support.
 </p>
 
 <table>
@@ -119,18 +132,18 @@ extraHead: |
     <tr><th>Feature</th><th>Windows support</th></tr>
   </thead>
   <tbody>
-    <tr><td>Per-port USB device list with negotiated speed</td><td><span class="yes">✅ Full</span> (SetupAPI)</td></tr>
-    <tr><td>Charger profiles / PDO list</td><td><span class="partial">⚠️ UCSI-capable PCs only</span></td></tr>
-    <tr><td>Cable e-marker decode + trust signals</td><td><span class="partial">⚠️ UCSI-capable PCs only</span></td></tr>
-    <tr><td>Charging diagnostic banner</td><td><span class="yes">✅ Battery-level</span>; <span class="partial">⚠️ full PD bottleneck on UCSI PCs</span></td></tr>
-    <tr><td>Data-link diagnostic (USB &amp; video)</td><td><span class="yes">✅ Full</span></td></tr>
-    <tr><td>Video diagnostic: connector, active mode, sink max, "what's limiting"</td><td><span class="yes">✅ Full</span> via <code>QueryDisplayConfig</code> + EDID/CTA-861/DisplayID</td></tr>
+    <tr><td>USB topology / speed class</td><td>SetupAPI device tree; no guaranteed physical USB-C mapping or measured negotiated rate</td></tr>
+    <tr><td>Charger profiles / PDO list</td><td>Fixture parsing retained; live transport unavailable</td></tr>
+    <tr><td>Cable e-marker decode + trust signals</td><td>Decoder/fixtures retained; live acquisition unavailable</td></tr>
+    <tr><td>Charging diagnostic banner</td><td>System battery/AC state; no live per-port PD contract</td></tr>
+    <tr><td>Data-link diagnostic (USB &amp; video)</td><td>Evidence-dependent inference, not a measured bottleneck</td></tr>
+    <tr><td>Video diagnostic</td><td><code>QueryDisplayConfig</code> + accessible EDID/CTA-861/DisplayID; incomplete data can leave the verdict unknown</td></tr>
     <tr><td>Thunderbolt fabric topology</td><td><span class="partial">⚠️ Device chain only, no per-lane speeds</span></td></tr>
-    <tr><td>Pin diagrams (Pro)</td><td><span class="partial">⚠️ UCSI PCs only</span></td></tr>
-    <tr><td>Liquid detection (Pro)</td><td><span class="partial">⚠️ UCSI 2.0 PCs only</span></td></tr>
+    <tr><td>Pin diagrams (Pro)</td><td>Rendering/fixtures retained; live alt-mode input unavailable</td></tr>
+    <tr><td>Liquid detection (Pro)</td><td>Models/fixtures retained; live input unavailable</td></tr>
     <tr><td>Cable resistance estimation (Pro)</td><td><span class="no">❌ No Windows API</span></td></tr>
-    <tr><td>Power Monitor live graph (Pro)</td><td><span class="yes">✅ System-wide</span> (WMI); <span class="no">❌ per-port</span></td></tr>
-    <tr><td>Widgets (small / medium / large)</td><td><span class="partial">⚠️ Widgets Board + lock screen</span>; <span class="no">❌ free-floating desktop</span></td></tr>
+    <tr><td>Power Monitor (Pro)</td><td>Battery charge/discharge watts when WMI provides them; not wall power or per-port power</td></tr>
+    <tr><td>Widgets (small / medium / large)</td><td>Windows 11 provider implementation; host/lock-screen qualification pending; no free-floating desktop</td></tr>
     <tr><td>Tray app · launch at login · connect/disconnect notifications</td><td><span class="yes">✅ Full</span></td></tr>
     <tr><td>Localisation (en / hy / it / pl / zh-Hans)</td><td><span class="yes">✅ Full</span></td></tr>
   </tbody>
@@ -138,19 +151,22 @@ extraHead: |
 
 <h2>From the command line</h2>
 <p>
-  <code>whatcable-cli.exe</code> prints a JSON snapshot of every USB-C port, the power
-  adapter, the Thunderbolt chain, and connected displays. The <code>video</code> and
-  <code>thunderbolt</code> sections are Windows-only additions; pass <code>--legacy</code>
+  <code>whatcable-cli.exe</code> prints available USB topology, system power state,
+  Thunderbolt devices, and display information. The <code>video</code>,
+  <code>thunderbolt</code>, and <code>ucsi</code> sections are Windows-only additions; pass <code>--legacy</code>
   to drop them for tools that still consume the macOS schema.
 </p>
 <pre><code><span class="prompt">&gt;</span> whatcable-cli snapshot
 <span class="comment"># macOS-compatible schema only:</span>
 <span class="prompt">&gt;</span> whatcable-cli snapshot --legacy
-<span class="comment"># pipe into jq:</span>
-<span class="prompt">&gt;</span> whatcable-cli snapshot | jq .ports[0].dataLink</code></pre>
+<span class="comment"># local summary to review before sharing in a bug report:</span>
+<span class="prompt">&gt;</span> whatcable-cli support-report</code></pre>
+<p>With the installer, the full command path is <code>%ProgramFiles%\WhatCable\whatcable-cli.exe</code>.
+  The support summary omits names, serials, persistent IDs and raw payloads. Normal and legacy snapshots do not redact those details. Nothing is uploaded.</p>
 <p>
-  A representative <code>whatcable-cli snapshot</code> payload — a USB-C dock with an SSD
-  downstream, a 4K120 HDMI display, and a Thunderbolt 4 dock, on a non-UCSI PC:
+  An illustrative fixture payload, not a hardware qualification record. Reported speed
+  strings do not certify negotiated rates. This fixture uses the no-UCSI reason;
+  live Windows transport instead reports <code>ucsi_transport_unavailable</code>:
 </p>
 <pre><code>{
   "adapter": {
@@ -209,6 +225,12 @@ extraHead: |
     }
   ],
   "thunderboltSwitches": [],
+  "ucsi": {
+    "available": false,
+    "connectors": [],
+    "unavailable_reason": "ucsi_not_supported",
+    "versionBcd": 0
+  },
   "version": "0.26.0",
   "video": [
     {
@@ -216,9 +238,9 @@ extraHead: |
         "bottleneck": "Unknown",
         "details": [
           "Active mode: 3840×2160@120Hz",
-          "Insufficient information to determine bottleneck."
+          "No advertised display timing was reported."
         ],
-        "verdict": "? Unable to determine what's limiting the video link."
+        "verdict": "No advertised display timing is available to compare with the active mode. The cause is unknown. Check the selected display and refresh rate in Windows Settings &gt; System &gt; Display &gt; Advanced display."
       },
       "displayName": "Acme 4K120",
       "port": {
@@ -234,11 +256,10 @@ extraHead: |
   ]
 }</code></pre>
 <p>
-  On a UCSI PC the <code>powerSources</code>, cable e-marker, and <code>pdCapable</code>
-  fields are populated and <code>unavailable_reason</code> disappears. When a display's
-  EDID can be read, the <code>video[].port</code> object gains <code>edidParsed</code> and
-  <code>sinkMaxMode</code>, and <code>diagnostic.bottleneck</code> becomes a concrete
-  verdict instead of <code>Unknown</code>. See the <a href="/cli">CLI docs</a> for more.
+  Live Windows UCSI access reports <code>unavailable_reason: ucsi_transport_unavailable</code>.
+  Controller presence alone does not populate PD/e-marker data. EDID can add parsed sink
+  capabilities, but does not prove a cable or source bottleneck; <code>Unknown</code>
+  remains valid. See the <a href="https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md#using-the-cli">Windows CLI guide</a>.
 </p>
 
 <h2>FAQ</h2>
@@ -252,34 +273,31 @@ extraHead: |
     equivalent for.
   </dd>
 
-  <dt>Why does PD / charger / cable info require a UCSI PC?</dt>
+  <dt>Why is live PD / charger / cable info unavailable?</dt>
   <dd>
-    Power-delivery contracts, charger PDOs, and cable e-marker data come from
-    <strong>UCSI</strong> (USB Type-C Connector System Software Interface) — a firmware
-    interface the PC's USB-C controller must expose. Most laptops from 2019 onwards have
-    it; many desktops and older laptops don't. Without UCSI those rows show
-    <code>ucsi_not_supported</code>. The USB device list and the video diagnostic don't
-    rely on UCSI and work everywhere.
+    The live UCSI transport is not implemented. Windows reports
+    <code>ucsi_transport_unavailable</code>, which is a software limitation, not a
+    conclusion about your controller. <code>ucsi_not_supported</code> remains valid
+    in no-UCSI fixtures. USB topology and video queries are independent of this transport.
   </dd>
 
   <dt>The cable e-marker is blank even on a UCSI PC. Why?</dt>
   <dd>
-    Windows only reads the e-marker after the controller negotiates above 3 A, so a
-    low-wattage charger may never trigger the read. Try a higher-wattage USB-C charger.
+    Detecting a controller does not read its e-marker. Changing chargers cannot fix
+    missing transport implementation; parser fixtures only validate decoding.
   </dd>
 
-  <dt>Why does the video diagnostic say "unable to determine"?</dt>
+  <dt>Why does the video diagnostic say "The cause is unknown"?</dt>
   <dd>
-    That means the display's EDID couldn't be read — some virtual displays, KVMs, and
-    capture devices don't expose one. The connector and active mode still show; the
-    bottleneck verdict needs EDID / CTA-861 / DisplayID data.
+    Evidence is insufficient. Missing EDID is one possible cause (for example through
+    a KVM or virtual display), but EDID alone also cannot prove the cable's actual link capability.
   </dd>
 
   <dt>Where are the widgets?</dt>
   <dd>
-    Widgets require Windows 11 22H2+ and the <strong>MSIX</strong> install, which
-    registers the widget provider through the package manifest. The unpackaged installer
-    build ships the tray app and CLI but not the widgets.
+    The implementation targets Windows 11 22H2+ with <strong>MSIX</strong> registration
+    and a compatible widget host. Activation, refresh, and lock-screen availability
+    must be qualified on the installed host. The unpackaged installer supplies no widget registration.
   </dd>
 
   <dt>Is it the same app as macOS?</dt>
@@ -289,6 +307,20 @@ extraHead: |
     decoders, and JSON shape, so downstream tooling keeps working across platforms.
   </dd>
 </dl>
+
+<h2>Release qualification gates</h2>
+<p>No release publication before recorded qualification results and explicit maintainer approval.
+Candidate builds do not publish. Promotion uses the exact tested bytes and hashes, not a rebuild.
+On a clean Windows 11 x64 machine:</p>
+<ul>
+  <li>Record OS/build, artifact version/hash, publisher/signing status, and runtime prerequisites; test without developer tools.</li>
+  <li>Install the x64 installer; launch from Start and installer, exercise tray/Settings, exit/relaunch, and check launch-at-login after sign-out/in.</li>
+  <li>Run installed <code>whatcable-cli.exe snapshot</code> and <code>snapshot --legacy</code>, parse JSON, check legacy exclusions and honest unavailable UCSI data.</li>
+  <li>Uninstall through Settings → Apps; verify removal of binaries, tray process, and startup entry, then reinstall and launch.</li>
+  <li>Compare the public EXE digest to the qualification record. Separately qualify signed/trusted MSIX install, launch, upgrade, and uninstall before publishing the MSIX.</li>
+  <li>On a compatible Windows 11 widget host, test MSIX provider activation, pinning, all sizes, refresh, app restart, and removal on uninstall. Record host versions and qualify lock-screen behavior separately.</li>
+  <li>Do not advertise Windows 10 or ARM64 support without separate clean-machine qualification. See the <a href="https://github.com/Kiwifan1/whatcable-windows/blob/main/windows/README.md#release-qualification-gates">full release checklist</a>.</li>
+</ul>
 
 <div class="note">
   <strong>On a Mac?</strong> See the <a href="/instructions">macOS docs</a> and the

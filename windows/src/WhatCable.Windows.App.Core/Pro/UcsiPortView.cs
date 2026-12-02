@@ -33,6 +33,9 @@ public sealed record UcsiPortView
     /// <summary>True when the partner is attached (a device/cable is connected).</summary>
     public bool Connected { get; init; }
 
+    /// <summary>True when the connection state was actually read rather than defaulted.</summary>
+    public bool StatusAvailable { get; init; } = true;
+
     /// <summary>UCSI 2.0 liquid-detection state, or null when the platform doesn't implement it.</summary>
     public bool? LiquidDetected { get; init; }
 
@@ -65,7 +68,7 @@ public sealed record UcsiPortView
     {
         if (element.ValueKind != JsonValueKind.Object)
         {
-            return new UcsiPortView();
+            return new UcsiPortView { StatusAvailable = false };
         }
 
         var modes = new List<UcsiAltModeView>();
@@ -102,9 +105,12 @@ public sealed record UcsiPortView
         }
 
         var connected = false;
+        var statusAvailable = false;
         if (element.TryGetProperty("status", out var statusEl) && statusEl.ValueKind == JsonValueKind.Object)
         {
-            connected = GetBool(statusEl, "connected") ?? false;
+            var value = GetBool(statusEl, "connected");
+            statusAvailable = value.HasValue;
+            connected = value ?? false;
         }
 
         var liquidSupported = false;
@@ -120,8 +126,10 @@ public sealed record UcsiPortView
             CableSpeed = cableSpeed,
             Usb3Capable = usb3,
             Connected = connected,
+            StatusAvailable = statusAvailable,
             LiquidDetected = GetBool(element, "liquidDetected"),
-            LiquidDetectionSupported = liquidSupported,
+            LiquidDetectionSupported = liquidSupported && GetInt(element, "versionBcd") >= 0x0200
+                && GetBool(element, "liquidDetected").HasValue,
         };
     }
 

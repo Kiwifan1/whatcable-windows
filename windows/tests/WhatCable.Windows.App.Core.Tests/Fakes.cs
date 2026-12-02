@@ -5,21 +5,24 @@ namespace WhatCable.Windows.App.Core.Tests;
 
 internal sealed class FakeSnapshotProvider : ISnapshotProvider
 {
-    private readonly Queue<Snapshot> _queue;
-    private Snapshot _last;
+    private readonly Queue<TraySnapshot> _queue;
+    private TraySnapshot _last;
 
     public FakeSnapshotProvider(params Snapshot[] snapshots)
+        : this(snapshots.Select(s => new TraySnapshot(s, []))) { }
+
+    public FakeSnapshotProvider(IEnumerable<TraySnapshot> snapshots)
     {
-        if (snapshots.Length == 0)
+        _queue = new Queue<TraySnapshot>(snapshots);
+        if (_queue.Count == 0)
         {
             throw new ArgumentException("At least one snapshot is required.", nameof(snapshots));
         }
 
-        _queue = new Queue<Snapshot>(snapshots);
-        _last = snapshots[0];
+        _last = _queue.Peek();
     }
 
-    public Snapshot GetSnapshot()
+    public TraySnapshot GetSnapshot()
     {
         if (_queue.Count > 0)
         {

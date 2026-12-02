@@ -7,7 +7,7 @@
     <Authors>WhatCable contributors</Authors>
     <Product>WhatCable for Windows</Product>
     <Copyright>Copyright © WhatCable contributors</Copyright>
-    <RepositoryUrl>https://github.com/darrylmorley/whatcable</RepositoryUrl>
+    <RepositoryUrl>https://github.com/Kiwifan1/whatcable-windows</RepositoryUrl>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
   </PropertyGroup>
 </Project>

@@ -260,11 +260,11 @@ internal sealed class SetupApiUsbEnumerator : IUsbEnumerator
             UsbLowSpeed => UsbSpeed.Low,
             UsbFullSpeed => UsbSpeed.Full,
             UsbHighSpeed => UsbSpeed.High,
-            UsbSuperSpeed => UsbSpeed.SuperSpeed,
+            UsbSuperSpeed => UsbSpeed.SuperSpeedOrHigher,
             _ => UsbSpeed.Unknown,
         };
 
-        if (baseSpeed != UsbSpeed.SuperSpeed)
+        if (baseSpeed != UsbSpeed.SuperSpeedOrHigher)
         {
             return baseSpeed;
         }
@@ -272,10 +272,12 @@ internal sealed class SetupApiUsbEnumerator : IUsbEnumerator
         USB_NODE_CONNECTION_INFORMATION_EX_V2 v2 = default;
         v2.ConnectionIndex = (uint)port;
         v2.Length = (uint)sizeof(USB_NODE_CONNECTION_INFORMATION_EX_V2);
-        if (DeviceIoControl(hub, PInvoke.IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, &v2, v2.Length, &v2, v2.Length, out _)
+        v2.SupportedUsbProtocols.Anonymous.Usb300 = true;
+        if (DeviceIoControl(hub, PInvoke.IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2, &v2, v2.Length, &v2, v2.Length, out var bytesRead)
+            && bytesRead >= sizeof(USB_NODE_CONNECTION_INFORMATION_EX_V2)
             && v2.Flags.Anonymous.DeviceIsOperatingAtSuperSpeedPlusOrHigher)
         {
-            return UsbSpeed.SuperSpeedPlus;
+            return UsbSpeed.SuperSpeedPlusOrHigher;
         }
 
         return baseSpeed;

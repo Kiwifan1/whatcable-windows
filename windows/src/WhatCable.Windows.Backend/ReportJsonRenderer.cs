@@ -10,7 +10,7 @@ namespace WhatCable.Windows.Backend;
 /// <summary>
 /// Renders a <see cref="WhatCableReport"/> to JSON. The base object is the macOS-schema
 /// <see cref="Snapshot"/> (rendered through <see cref="JsonFormatter"/>); when not in
-/// legacy mode the Windows-only <c>video</c> and <c>thunderbolt</c> sections are appended.
+/// legacy mode the Windows-only <c>ucsi</c>, <c>video</c> and <c>thunderbolt</c> sections are appended.
 /// Output is key-sorted and 2-space indented to match the rest of the CLI payload.
 /// </summary>
 public static class ReportJsonRenderer
@@ -30,7 +30,7 @@ public static class ReportJsonRenderer
 
     /// <summary>
     /// Renders the report. When <paramref name="legacy"/> is true only the macOS-schema
-    /// snapshot is emitted (the <c>video</c> and <c>thunderbolt</c> sections are suppressed).
+    /// snapshot is emitted (the <c>ucsi</c>, <c>video</c> and <c>thunderbolt</c> sections are suppressed).
     /// </summary>
     public static string Render(WhatCableReport report, bool legacy = false)
     {
@@ -44,6 +44,7 @@ public static class ReportJsonRenderer
 
         if (!legacy)
         {
+            root["ucsi"] = JsonSerializer.SerializeToNode(report.Ucsi, SectionOptions);
             root["video"] = JsonSerializer.SerializeToNode(report.Video, SectionOptions);
             root["thunderbolt"] = JsonSerializer.SerializeToNode(report.Thunderbolt, SectionOptions);
         }

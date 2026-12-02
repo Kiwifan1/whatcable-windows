@@ -27,7 +27,7 @@
 #define AppName "WhatCable"
 #define AppPublisher "WhatCable contributors"
 #define AppExeName "WhatCable.exe"
-#define AppUrl "https://whatcable.uk"
+#define AppUrl "https://github.com/Kiwifan1/whatcable-windows"
 
 [Setup]
 AppId={{6F3B6F2C-2C3E-4C8E-9C5B-9D9D2F1A8E10}
@@ -35,7 +35,7 @@ AppName={#AppName}
 AppVersion={#AppVersion}
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppUrl}
-AppSupportURL={#AppUrl}
+AppSupportURL={#AppUrl}/issues
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
@@ -46,7 +46,6 @@ SolidCompression=yes
 WizardStyle=modern
 OutputBaseFilename=WhatCable-Setup-{#AppVersion}
 UninstallDisplayIcon={app}\{#AppExeName}
-; v1 ships unsigned; codesigning is added once a certificate is available.
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -59,3 +58,19 @@ Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExeName}"
 
 [Run]
 Filename: "{app}\{#AppExeName}"; Description: "Launch {#AppName}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  StartupValue, ExePath, RunKey: String;
+begin
+  if CurUninstallStep = usUninstall then begin
+    RunKey := 'Software\Microsoft\Windows\CurrentVersion\Run';
+    ExePath := ExpandConstant('{app}\{#AppExeName}');
+    if RegQueryStringValue(HKCU, RunKey, '{#AppName}', StartupValue) then
+      if (CompareText(StartupValue, '"' + ExePath + '"') = 0) or
+         (CompareText(StartupValue, ExePath) = 0) then
+        if not RegDeleteValue(HKCU, RunKey, '{#AppName}') then
+          Log('Could not remove the WhatCable startup entry for the current user.');
+  end;
+end;

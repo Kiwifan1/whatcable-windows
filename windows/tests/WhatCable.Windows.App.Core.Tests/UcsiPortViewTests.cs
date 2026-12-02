@@ -59,4 +59,13 @@ public sealed class UcsiPortViewTests
         Assert.NotNull(view);
         Assert.False(view!.IsUcsi20);
     }
+
+    [Fact]
+    public void FromPort_OlderVersionCannotAdvertiseLiquidDetection()
+    {
+        var ucsi = UcsiJson.Build(versionBcd: 0x0120, liquidDetectionSupported: true, liquidDetected: false);
+        var view = UcsiPortView.FromPort(UcsiJson.Port("Port 1", true, ucsi));
+
+        Assert.False(view!.LiquidDetectionSupported);
+    }
 }

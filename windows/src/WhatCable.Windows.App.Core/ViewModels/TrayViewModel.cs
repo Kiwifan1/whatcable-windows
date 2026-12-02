@@ -10,9 +10,8 @@ using WhatCable.Windows.App.Core.Settings;
 namespace WhatCable.Windows.App.Core.ViewModels;
 
 /// <summary>
-/// Backs the tray icon and its popover. Pulls a <see cref="Snapshot"/> on demand, projects it into
-/// per-port ViewModels (honouring the "hide empty ports" setting), and raises connect/disconnect
-/// notifications. Contains no WinUI types so it can be exercised without a UI thread.
+/// Backs the tray icon and its popover. Reads one <see cref="TraySnapshot"/> per refresh:
+/// USB ports honour the "hide empty ports" setting; displays are a separate group.
 /// </summary>
 public sealed partial class TrayViewModel : ObservableObject
 {
@@ -45,6 +44,12 @@ public sealed partial class TrayViewModel : ObservableObject
 
     public ObservableCollection<PortViewModel> Ports { get; }
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDisplays))]
+    private IReadOnlyList<DisplayViewModel> _displays = [];
+
+    public bool HasDisplays => Displays.Count != 0;
+
     /// <summary>The Pro Power Monitor graph ViewModel (system-wide watts).</summary>
     public PowerMonitorViewModel PowerMonitor { get; private set; }
 
@@ -72,7 +77,8 @@ public sealed partial class TrayViewModel : ObservableObject
     [RelayCommand]
     public void Refresh()
     {
-        var snapshot = _snapshots.GetSnapshot();
+        var poll = _snapshots.GetSnapshot();
+        var snapshot = poll.Snapshot;
         var settings = _settingsStore.Load();
         var proUnlocked = ProEntitlement.IsUnlocked(settings);
 
@@ -89,6 +95,7 @@ public sealed partial class TrayViewModel : ObservableObject
         }
 
         HasPorts = Ports.Count > 0;
+        Displays = poll.Displays.Select((display, index) => new DisplayViewModel(display, index + 1, _localizer)).ToArray();
         StatusSummary = BuildStatusSummary(snapshot);
 
         UpdateLiquidDetection(snapshot, settings, proUnlocked);
@@ -138,7 +145,7 @@ public sealed partial class TrayViewModel : ObservableObject
         }
 
         var active = snapshot.Ports.Count(p => p.ConnectionActive);
-        return active == 0
+        return active == 0 && !HasDisplays
             ? _localizer.Get(StringKeys.TrayNothingConnected)
             : _localizer.Format(StringKeys.TrayPortsSummary, active, snapshot.Ports.Count);
     }

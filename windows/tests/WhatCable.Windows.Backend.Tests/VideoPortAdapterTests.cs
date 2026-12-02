@@ -7,8 +7,7 @@ namespace WhatCable.Windows.Backend.Tests;
 
 /// <summary>
 /// Exercises the mapping from recorded <c>QueryDisplayConfig</c> active-mode + EDID pairs
-/// onto <see cref="VideoPortReport"/>, including the stock-PC "cable or source limited"
-/// verdict described in the issue acceptance criteria.
+/// onto <see cref="VideoPortReport"/>, without attributing a stock PC's active timing to a cable fault.
 /// </summary>
 public sealed class VideoPortAdapterTests
 {
@@ -16,7 +15,7 @@ public sealed class VideoPortAdapterTests
         => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "Fixtures", "edid", name));
 
     [Fact]
-    public void GetReports_StockPcUnderdrivenLink_ReportsCableOrSourceLimited()
+    public void GetReports_StockPcBelowAdvertisedTiming_ReportsUnknownAndDisplaySettings()
     {
         // Recorded pair: the 4K120 HDMI 2.1 FRL12 sink (EDID) driven at only 4K60 with no
         // cable e-marker or GPU caps available (the stock-PC case).
@@ -32,8 +31,9 @@ public sealed class VideoPortAdapterTests
 
         Assert.Equal("Acme 4K120", report.DisplayName);
         Assert.Equal(VideoBottleneck.Unknown, report.Diagnostic.Bottleneck);
-        Assert.Contains(report.Diagnostic.Details, d => d.Contains("cable or source limited", StringComparison.OrdinalIgnoreCase));
-        Assert.Contains("Cable or source is limiting", report.Diagnostic.Verdict, StringComparison.OrdinalIgnoreCase);
+        Assert.Null(report.Diagnostic.RecommendedCableClass);
+        Assert.Contains("advertis", report.Diagnostic.Verdict, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Advanced display", report.Diagnostic.Verdict);
 
         // The sink's advertised maximum is derived from the EDID and exceeds the active mode.
         Assert.NotNull(report.Port.SinkMaxMode);

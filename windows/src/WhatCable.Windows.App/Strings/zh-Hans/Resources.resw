@@ -31,6 +31,30 @@
   <data name="Tray_PortsSummary" xml:space="preserve">
     <value>{1} 个端口中有 {0} 个活跃</value>
   </data>
+  <data name="Tray_Displays" xml:space="preserve">
+    <value>显示器</value>
+  </data>
+  <data name="Tray_NoDisplays" xml:space="preserve">
+    <value>未报告显示器</value>
+  </data>
+  <data name="Display_Number" xml:space="preserve">
+    <value>显示器 {0}</value>
+  </data>
+  <data name="Display_Connector" xml:space="preserve">
+    <value>接口：{0}</value>
+  </data>
+  <data name="Display_ActiveMode" xml:space="preserve">
+    <value>当前模式：{0}</value>
+  </data>
+  <data name="Display_RefreshRate" xml:space="preserve">
+    <value>{0:0.###} 赫兹</value>
+  </data>
+  <data name="Display_UnknownRefreshRate" xml:space="preserve">
+    <value>刷新率未知</value>
+  </data>
+  <data name="Display_Verdict" xml:space="preserve">
+    <value>诊断结论：{0}</value>
+  </data>
   <data name="Port_Active" xml:space="preserve">
     <value>活跃</value>
   </data>

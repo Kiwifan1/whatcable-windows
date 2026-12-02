@@ -67,6 +67,11 @@ public static class PinDiagramRenderer
             return PinDiagram.Unavailable(ReasonNotUcsi);
         }
 
+        if (!view.StatusAvailable)
+        {
+            return PinDiagram.Unavailable(UcsiUnavailableReasons.ConnectorDataUnavailable);
+        }
+
         if (!view.Connected)
         {
             return PinDiagram.Unavailable(ReasonNotConnected);

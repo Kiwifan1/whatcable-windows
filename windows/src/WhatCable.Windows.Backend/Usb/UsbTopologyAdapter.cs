@@ -14,14 +14,14 @@ namespace WhatCable.Windows.Backend.Usb;
 public sealed class UsbTopologyAdapter
 {
     /// <summary>Reason emitted when PD / e-marker data is unavailable on a non-UCSI host.</summary>
-    public const string UnavailableReason = "ucsi_not_supported";
+    public const string UnavailableReason = UcsiUnavailableReasons.NotSupported;
 
     private readonly IUsbEnumerator _enumerator;
 
     public UsbTopologyAdapter(IUsbEnumerator enumerator)
         => _enumerator = enumerator ?? throw new ArgumentNullException(nameof(enumerator));
 
-    public IReadOnlyList<Port> GetPorts()
+    public IReadOnlyList<Port> GetPorts(string unavailableReason = UnavailableReason)
     {
         var controllers = _enumerator.EnumerateHostControllers();
         var ports = new List<Port>(controllers.Count);
@@ -58,7 +58,7 @@ public sealed class UsbTopologyAdapter
                 Headline = "USB host controller",
                 Subtitle = deviceCount == 1 ? "1 device" : $"{deviceCount} devices",
                 Device = root,
-                UnavailableReason = UnavailableReason,
+                UnavailableReason = unavailableReason,
             });
         }
 

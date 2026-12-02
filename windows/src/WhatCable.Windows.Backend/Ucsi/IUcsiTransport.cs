@@ -4,9 +4,8 @@ namespace WhatCable.Windows.Backend.Ucsi;
 /// Abstraction over a UCSI (USB Type-C Connector System Software Interface) transport.
 /// </summary>
 /// <remarks>
-/// The production implementation (<c>WindowsUcsiTransport</c>) issues the
-/// <c>IOCTL_UCM_UCSI_*</c> commands exposed by the UCM connector class driver. Tests provide a
-/// fake backed by captured byte streams recorded from real Intel / AMD UCSI PCs, so the decode
+/// The production implementation (<c>WindowsUcsiTransport</c>) has no live command channel.
+/// Tests provide a fake backed by captured byte streams recorded from real Intel / AMD UCSI PCs, so the decode
 /// and capability-gating logic can be exercised off-Windows.
 ///
 /// Each <c>Get*</c> method returns the raw little-endian DATA portion of the UCSI MESSAGE_IN for
@@ -18,6 +17,9 @@ public interface IUcsiTransport
 {
     /// <summary>True when a UCSI provider was found and can answer commands.</summary>
     bool IsAvailable { get; }
+
+    /// <summary>Why commands are unavailable; provider absence is distinct from a missing live channel.</summary>
+    string? UnavailableReason => IsAvailable ? null : WhatCable.Core.UcsiUnavailableReasons.NotSupported;
 
     /// <summary>
     /// UCSI specification version as a BCD value (for example <c>0x0200</c> for UCSI 2.0,

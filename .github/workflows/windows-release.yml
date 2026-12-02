@@ -1,114 +1,190 @@
 name: windows-release
 
-# Builds the Windows port release artefacts — a code-signed MSIX package and a
-# code-signed Inno Setup installer — and attaches them to a GitHub Release on tag push.
-#
-# Tag convention: windows-v1.2.3 (kept separate from the macOS app's vX.Y.Z tags so
-# the two release pipelines don't collide).
-#
-# Code signing is applied only when the signing secrets are present, so forks and dry
-# runs still produce (unsigned) artefacts:
-#   WINDOWS_CERT_PFX_BASE64  base64-encoded code-signing certificate (.pfx)
-#   WINDOWS_CERT_PASSWORD    password for the .pfx
+# Manual candidates only. PRs run windows-ci; creating the version tag builds
+# nothing. Only a protected-main candidate from the canonical repo can be promoted.
+# Store signing secrets ONLY on the main-restricted windows-candidate-signing environment.
 
 on:
-  push:
-    tags:
-      - 'windows-v*'
   workflow_dispatch:
     inputs:
       version:
         description: 'Version (e.g. 1.2.3) for manual builds'
+        type: string
         required: false
-        default: '0.0.0'
+        default: '1.0.0'
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
+  # A local reusable workflow uses the caller's exact commit, not a moving branch
+  # or the last green CI run. No signing environment or inherited secrets here.
+  ci:
+    uses: ./.github/workflows/windows-ci.yml
+
   release:
+    needs: ci
     name: Build & sign Windows artefacts
     runs-on: windows-latest
+    environment: ${{ github.repository == 'Kiwifan1/whatcable-windows' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && 'windows-candidate-signing' || 'windows-candidate' }}
     defaults:
       run:
         working-directory: windows
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Resolve version
         id: version
         shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
         run: |
-          $ref = "${{ github.ref_name }}"
-          if ($ref -like 'windows-v*') {
-            $v = $ref -replace '^windows-v', ''
-          } else {
-            $v = "${{ github.event.inputs.version }}"
-          }
-          if ([string]::IsNullOrWhiteSpace($v)) { $v = '0.0.0' }
-          if ($v -notmatch '^(?<major>0|[1-9]\d*)\.(?<minor>0|[1-9]\d*)\.(?<patch>0|[1-9]\d*)$') {
-            throw "Unsupported version '$v'. Use a numeric major.minor.patch value such as 1.2.3."
-          }
-          $major = [long]$Matches.major
-          $minor = [long]$Matches.minor
-          $patch = [long]$Matches.patch
-          foreach ($component in @(
-            @{ Name = 'major'; Value = $major },
-            @{ Name = 'minor'; Value = $minor },
-            @{ Name = 'patch'; Value = $patch }
-          )) {
-            if ($component.Value -gt 65535) {
-              throw "Unsupported version '$v'. The $($component.Name) component must be between 0 and 65535 for MSIX packaging."
-            }
-          }
-          $normalizedVersion = "$major.$minor.$patch"
-          "version=$normalizedVersion" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          "msixVersion=$major.$minor.$patch.0" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-          Write-Host "Building version $normalizedVersion"
+          . ./scripts/release/Candidate.ps1
+          $v = $env:INPUT_VERSION
+          Assert-CandidateVersion $v
+          "version=$v", "msixVersion=$v.0" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+          Write-Host "Building version $v"
 
       - name: Setup .NET 8
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: 8.0.x
 
       - name: Add MSBuild to PATH
-        uses: microsoft/setup-msbuild@v2
+        uses: microsoft/setup-msbuild@ede762b26a2de8d110bb5a3db4d7e0e080c0e917 # v2.3.0
+
+      - name: Locate Inno Setup (provision only if missing, before handling signing material)
+        id: iscc
+        shell: pwsh
+        run: |
+          . ./scripts/release/InnoSetup.ps1
+          $iscc = Find-InnoSetupCompiler
+          if (-not $iscc) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw "Inno Setup installation failed ($LASTEXITCODE)." }
+            # A newly registered PATH may not have reached this process yet.
+            $paths = @(
+              $env:PATH
+              [Environment]::GetEnvironmentVariable('Path', 'Machine')
+              [Environment]::GetEnvironmentVariable('Path', 'User')
+            )
+            $iscc = Find-InnoSetupCompiler -SearchPath ($paths -join [IO.Path]::PathSeparator)
+          }
+          if (-not $iscc) { throw 'Inno Setup provisioned but ISCC.exe could not be located.' }
+          Write-Host "Using Inno Setup compiler: $iscc"
+          "path=$iscc" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
 
       - name: Restore
-        run: dotnet restore WhatCable.sln
+        run: >
+          dotnet restore WhatCable.sln -r win-x64
+          -p:Configuration=Release -p:Platform=x64
+          -p:SelfContained=true
+          -p:WindowsPackageType=None
+          -p:WindowsAppSDKSelfContained=true
+          -p:EnableVendorGpuAdapters=false
 
       - name: Publish app (self-contained, x64)
         run: >
           dotnet publish src/WhatCable.Windows.App/WhatCable.Windows.App.csproj
-          -c Release -r win-x64 --self-contained
+          -c Release -r win-x64 --self-contained --no-restore
           -p:Platform=x64
           -p:WindowsPackageType=None
           -p:WindowsAppSDKSelfContained=true
-          -p:EnableVendorGpuAdapters=true
+          -p:EnableVendorGpuAdapters=false
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:RunInnoSetup=false
+          -p:BundleWidgets=false
+          -o publish/win-x64
+
+      - name: Publish widget provider (self-contained, x64)
+        run: >
+          dotnet publish src/WhatCable.Widgets/WhatCable.Widgets.csproj
+          -c Release -r win-x64 --self-contained --no-restore
+          -p:Platform=x64
+          -p:WindowsPackageType=None
+          -p:WindowsAppSDKSelfContained=true
+          -p:EnableVendorGpuAdapters=false
+          -p:Version=${{ steps.version.outputs.version }}
           -o publish/win-x64
 
       - name: Publish CLI (self-contained, x64)
         run: >
           dotnet publish src/WhatCable.Cli/WhatCable.Cli.csproj
-          -c Release -r win-x64 --self-contained
+          -c Release -r win-x64 --self-contained --no-restore
           -p:Platform=x64
+          -p:EnableVendorGpuAdapters=false
+          -p:Version=${{ steps.version.outputs.version }}
+          -p:PublishSingleFile=false
           -o publish/win-x64
 
+      - name: Verify staged x64 payload
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          $required = @(
+            'WhatCable.exe', 'WhatCable.dll', 'WhatCable.runtimeconfig.json',
+            'whatcable-cli.exe', 'whatcable-cli.dll', 'whatcable-cli.deps.json', 'whatcable-cli.runtimeconfig.json',
+            'WhatCable.Widgets.exe', 'WhatCable.Widgets.dll',
+            'WhatCable.Widgets.deps.json', 'WhatCable.Widgets.runtimeconfig.json',
+            'WhatCable.Core.dll', 'WhatCable.Video.Core.dll',
+            'WhatCable.Windows.Backend.dll', 'WhatCable.Widgets.Core.dll',
+            'coreclr.dll', 'hostfxr.dll', 'Microsoft.UI.Xaml.dll',
+            'Assets/StoreLogo.png', 'Assets/Square44x44Logo.png',
+            'Assets/Square150x150Logo.png', 'Assets/tray.ico'
+          )
+          foreach ($file in $required) {
+            if (-not (Test-Path "publish/win-x64/$file" -PathType Leaf)) {
+              throw "Incomplete release payload: $file is missing."
+            }
+          }
+          # Read metadata only; the support report uses the CLI assembly version,
+          # independently of the snapshot schema version.
+          foreach ($name in @('WhatCable', 'WhatCable.Widgets', 'whatcable-cli')) {
+            $assembly = Join-Path $PWD "publish/win-x64/$name.dll"
+            $actual = [Reflection.AssemblyName]::GetAssemblyName($assembly).Version
+            if ($actual.ToString() -cne "$env:VERSION.0") { throw "Incorrect $name assembly version: $actual" }
+          }
+          foreach ($name in @('WhatCable', 'WhatCable.Widgets', 'whatcable-cli')) {
+            $config = Get-Content "publish/win-x64/$name.runtimeconfig.json" -Raw | ConvertFrom-Json
+            if ($config.runtimeOptions.framework -or $config.runtimeOptions.frameworks) {
+              throw "$name is framework-dependent; the release must run without an installed .NET runtime."
+            }
+          }
+          foreach ($name in @('WhatCable.exe', 'whatcable-cli.exe', 'WhatCable.Widgets.exe')) {
+            $stream = [IO.File]::OpenRead((Join-Path $PWD "publish/win-x64/$name"))
+            $reader = [IO.BinaryReader]::new($stream)
+            try {
+              if ($reader.ReadUInt16() -ne 0x5A4D) { throw "$name has no DOS executable header." }
+              $stream.Position = 0x3C
+              $stream.Position = $reader.ReadUInt32()
+              if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) {
+                throw "$name is not an x64 PE executable."
+              }
+            } finally {
+              $reader.Dispose()
+            }
+          }
+
       - name: Decode signing certificate
+        if: github.repository == 'Kiwifan1/whatcable-windows' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected
         id: cert
         shell: pwsh
         env:
           PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:PFX_BASE64)) {
-            Write-Host "::warning::No signing certificate configured; artefacts will be unsigned."
-            "hasCert=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          . ./scripts/release/Signing.ps1
+          $pfx = Join-Path $env:RUNNER_TEMP 'whatcable-codesign.pfx'
+          $publisher = Initialize-CandidateSigning -Base64 $env:PFX_BASE64 -Password $env:PFX_PASSWORD -PfxPath $pfx
+          if ($publisher) {
+            'hasCert=true', "publisher=$publisher", "pfxPath=$pfx" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
           } else {
-            $pfxPath = Join-Path $env:RUNNER_TEMP 'whatcable-codesign.pfx'
-            [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String($env:PFX_BASE64))
-            "hasCert=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
-            "pfxPath=$pfxPath" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host 'No signing credentials: building explicitly unsigned candidate packages.'
+            'hasCert=false' | Add-Content -LiteralPath $env:GITHUB_OUTPUT
           }
 
       - name: Locate signtool & makeappx
@@ -116,7 +192,10 @@ jobs:
         shell: pwsh
         run: |
           $sdk = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin' -Directory |
-            Where-Object { Test-Path (Join-Path $_.FullName 'x64\signtool.exe') } |
+            Where-Object {
+              (Test-Path (Join-Path $_.FullName 'x64\signtool.exe')) -and
+              (Test-Path (Join-Path $_.FullName 'x64\makeappx.exe'))
+            } |
             Sort-Object Name -Descending | Select-Object -First 1
           if (-not $sdk) { throw "Could not locate the Windows SDK bin directory." }
           "signtool=$($sdk.FullName)\x64\signtool.exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
@@ -125,25 +204,33 @@ jobs:
       - name: Sign published binaries
         if: steps.cert.outputs.hasCert == 'true'
         shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          SIGN_TOOL: ${{ steps.sdk.outputs.signtool }}
+          PFX_PATH: ${{ steps.cert.outputs.pfxPath }}
         run: |
-          $bins = Get-ChildItem publish/win-x64 -Recurse -Include WhatCable.exe, whatcable-cli.exe
-          & "${{ steps.sdk.outputs.signtool }}" sign /fd SHA256 `
-            /f "${{ steps.cert.outputs.pfxPath }}" /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" `
-            /tr https://timestamp.digicert.com /td SHA256 $bins.FullName
+          . ./scripts/release/Signing.ps1
+          foreach ($name in @('WhatCable.exe', 'whatcable-cli.exe', 'WhatCable.Widgets.exe')) {
+            $binary = Join-Path $PWD "publish/win-x64/$name"
+            Invoke-CandidateSign -SignTool $env:SIGN_TOOL -Path $binary -PfxPath $env:PFX_PATH -Password $env:PFX_PASSWORD
+          }
 
       - name: Build MSIX package
         id: msix
         shell: pwsh
+        env:
+          PACKAGE_PUBLISHER: ${{ steps.cert.outputs.publisher }}
         run: |
           $stage = "publish/msix-x64"
           New-Item -ItemType Directory -Path $stage -Force | Out-Null
           Copy-Item "publish/win-x64/*" $stage -Recurse -Force
           # makeappx expects the manifest at the package root as AppxManifest.xml.
           $manifest = "$stage/AppxManifest.xml"
-          Copy-Item src/WhatCable.Windows.App/Package.appxmanifest $manifest -Force
-          (Get-Content $manifest) `
-            -replace 'Version="[0-9.]+"', 'Version="${{ steps.version.outputs.msixVersion }}"' |
-            Set-Content $manifest
+          ./scripts/Prepare-MsixManifest.ps1 `
+            -SourcePath src/WhatCable.Windows.App/Package.appxmanifest `
+            -DestinationPath $manifest `
+            -PackageVersion '${{ steps.version.outputs.msixVersion }}' `
+            -Publisher $env:PACKAGE_PUBLISHER
           $out = "publish/WhatCable-${{ steps.version.outputs.version }}.msix"
           & "${{ steps.sdk.outputs.makeappx }}" pack /o /d $stage /p $out
           if ($LASTEXITCODE -ne 0) { throw "makeappx pack failed ($LASTEXITCODE)" }
@@ -152,54 +239,116 @@ jobs:
       - name: Sign MSIX package
         if: steps.cert.outputs.hasCert == 'true'
         shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          SIGN_TOOL: ${{ steps.sdk.outputs.signtool }}
+          PFX_PATH: ${{ steps.cert.outputs.pfxPath }}
         run: |
-          & "${{ steps.sdk.outputs.signtool }}" sign /fd SHA256 `
-            /f "${{ steps.cert.outputs.pfxPath }}" /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" `
-            /tr https://timestamp.digicert.com /td SHA256 "${{ steps.msix.outputs.path }}"
+          . ./scripts/release/Signing.ps1
+          Invoke-CandidateSign -SignTool $env:SIGN_TOOL -Path '${{ steps.msix.outputs.path }}' -PfxPath $env:PFX_PATH -Password $env:PFX_PASSWORD
 
       - name: Build Inno Setup installer
         id: inno
         shell: pwsh
+        env:
+          ISCC_PATH: ${{ steps.iscc.outputs.path }}
         run: |
-          choco install innosetup --no-progress -y
-          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
-          & $iscc installer/WhatCable.iss `
-            /DSourceDir="publish/win-x64" `
-            /DAppVersion="${{ steps.version.outputs.version }}"
+          $source = Join-Path $PWD 'publish/win-x64'
+          $output = Join-Path $PWD 'publish'
+          & $env:ISCC_PATH "/DSourceDir=$source" `
+            "/DAppVersion=${{ steps.version.outputs.version }}" `
+            "/O$output" installer/WhatCable.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
-          $exe = Get-ChildItem . -Recurse -Filter "WhatCable-Setup-*.exe" | Select-Object -First 1
-          if (-not $exe) { throw "Installer exe not found" }
-          "path=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          $exe = 'publish/WhatCable-Setup-${{ steps.version.outputs.version }}.exe'
+          if (-not (Test-Path $exe -PathType Leaf)) { throw "Expected installer not found: $exe" }
+          "path=$exe" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
       - name: Sign installer
         if: steps.cert.outputs.hasCert == 'true'
         shell: pwsh
+        env:
+          PFX_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+          SIGN_TOOL: ${{ steps.sdk.outputs.signtool }}
+          PFX_PATH: ${{ steps.cert.outputs.pfxPath }}
         run: |
-          & "${{ steps.sdk.outputs.signtool }}" sign /fd SHA256 `
-            /f "${{ steps.cert.outputs.pfxPath }}" /p "${{ secrets.WINDOWS_CERT_PASSWORD }}" `
-            /tr https://timestamp.digicert.com /td SHA256 "${{ steps.inno.outputs.path }}"
+          . ./scripts/release/Signing.ps1
+          Invoke-CandidateSign -SignTool $env:SIGN_TOOL -Path '${{ steps.inno.outputs.path }}' -PfxPath $env:PFX_PATH -Password $env:PFX_PASSWORD
 
-      - name: Upload build artefacts
-        uses: actions/upload-artifact@v4
+      - name: Verify packaged payload
+        shell: pwsh
+        run: |
+          $unpacked = Join-Path $env:RUNNER_TEMP 'whatcable-msix-verify'
+          & "${{ steps.sdk.outputs.makeappx }}" unpack /o /p "${{ steps.msix.outputs.path }}" /d $unpacked
+          if ($LASTEXITCODE -ne 0) { throw "MSIX unpack verification failed ($LASTEXITCODE)." }
+          [xml]$manifest = Get-Content (Join-Path $unpacked 'AppxManifest.xml') -Raw
+          if ($manifest.Package.Identity.Version -ne '${{ steps.version.outputs.msixVersion }}' -or
+              $manifest.Package.Identity.ProcessorArchitecture -ne 'x64' -or
+              $manifest.Package.Applications.Application.Executable -ne 'WhatCable.exe' -or
+              $manifest.Package.Applications.Application.EntryPoint -ne 'Windows.FullTrustApplication') {
+            throw 'Packaged manifest does not describe the expected x64 application.'
+          }
+          foreach ($file in Get-ChildItem publish/win-x64 -File -Recurse) {
+            $relative = [IO.Path]::GetRelativePath((Join-Path $PWD 'publish/win-x64'), $file.FullName)
+            $packaged = Join-Path $unpacked $relative
+            if (-not (Test-Path $packaged -PathType Leaf) -or
+                (Get-FileHash $file.FullName).Hash -ne (Get-FileHash $packaged).Hash) {
+              throw "MSIX payload does not match the installer staging directory: $relative"
+            }
+          }
+          foreach ($path in @('${{ steps.msix.outputs.path }}', '${{ steps.inno.outputs.path }}')) {
+            if (-not (Test-Path $path -PathType Leaf) -or (Get-Item $path).Length -eq 0) {
+              throw "Missing or empty release artifact: $path"
+            }
+          }
+
+      - name: Record final candidate identity, signatures and hashes
+        id: candidate
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SIGNING_STATUS: ${{ steps.cert.outputs.hasCert == 'true' && 'signed' || 'unsigned' }}
+        run: |
+          . ./scripts/release/Candidate.ps1
+          $head = git rev-parse --verify HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the packaged checkout.' }
+          $expected = git rev-parse --verify "$($env:GITHUB_SHA)^{commit}"
+          if ($LASTEXITCODE -ne 0 -or $head -cne $expected) { throw 'Packaged checkout does not match the candidate run.' }
+          $identity = New-CandidateIdentity -Version $env:VERSION -SourceSha $head `
+            -Repository $env:GITHUB_REPOSITORY -SourceRef $env:GITHUB_REF -RefProtected ($env:GITHUB_REF_PROTECTED -eq 'true') `
+            -RunId $env:GITHUB_RUN_ID -RunAttempt $env:GITHUB_RUN_ATTEMPT
+          Write-CandidateManifest -Directory publish -Identity $identity -Status $env:SIGNING_STATUS
+          "name=$($identity.artifactName)" | Add-Content -LiteralPath $env:GITHUB_OUTPUT
+
+      - name: Upload immutable candidate (not a release)
+        id: upload
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-release-${{ steps.version.outputs.version }}
+          name: ${{ steps.candidate.outputs.name }}
           path: |
+            windows/publish/candidate.json
             windows/${{ steps.msix.outputs.path }}
             windows/${{ steps.inno.outputs.path }}
           if-no-files-found: error
+          compression-level: 0
+          overwrite: false
 
-      - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/windows-v')
-        uses: softprops/action-gh-release@v2
-        with:
-          name: WhatCable for Windows ${{ steps.version.outputs.version }}
-          files: |
-            windows/${{ steps.msix.outputs.path }}
-            windows/${{ steps.inno.outputs.path }}
-          body: |
-            WhatCable for Windows ${{ steps.version.outputs.version }}.
+      - name: Record GitHub-assigned identity for testers
+        shell: pwsh
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          ARTIFACT_NAME: ${{ steps.candidate.outputs.name }}
+          SIGNING_STATUS: ${{ steps.cert.outputs.hasCert == 'true' && 'signed' || 'unsigned' }}
+        run: |
+          if ($env:ARTIFACT_ID -cnotmatch '\A[1-9][0-9]*\z' -or $env:DIGEST -cnotmatch '\A(sha256:)?[0-9a-f]{64}\z') {
+            throw 'GitHub did not return an immutable artifact ID and digest.'
+          }
+          "$env:ARTIFACT_NAME ($env:SIGNING_STATUS); artifact ID: $env:ARTIFACT_ID; archive SHA-256: $env:DIGEST" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          'Calculate the installer digest from the copy actually tested; do not copy it from candidate.json.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
 
-            - `WhatCable-${{ steps.version.outputs.version }}.msix` — packaged install (includes the Windows 11 widgets).
-            - `WhatCable-Setup-${{ steps.version.outputs.version }}.exe` — Inno Setup installer (tray app + CLI).
-
-            See the [changelog](https://github.com/darrylmorley/whatcable/blob/main/CHANGELOG.md) for what's in this release.
+      - name: Remove temporary signing certificate
+        if: always()
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'whatcable-codesign.pfx'
+          if (Test-Path $pfx) { Remove-Item -LiteralPath $pfx -Force }

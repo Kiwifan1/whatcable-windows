@@ -15,6 +15,16 @@ public static class StringKeys
     public const string TrayNothingConnected = "Tray_NothingConnected";
     public const string TrayNoPortsDetected = "Tray_NoPortsDetected";
     public const string TrayPortsSummary = "Tray_PortsSummary"; // "{0} of {1} ports active"
+    public const string TrayDisplays = "Tray_Displays";
+    public const string TrayNoDisplays = "Tray_NoDisplays";
+
+    // Display rows
+    public const string DisplayNumber = "Display_Number";
+    public const string DisplayConnector = "Display_Connector";
+    public const string DisplayActiveMode = "Display_ActiveMode";
+    public const string DisplayRefreshRate = "Display_RefreshRate";
+    public const string DisplayUnknownRefreshRate = "Display_UnknownRefreshRate";
+    public const string DisplayVerdict = "Display_Verdict";
 
     // Port detail sections
     public const string PortActive = "Port_Active";
@@ -75,7 +85,9 @@ public static class StringKeys
     public static readonly IReadOnlyList<string> All = new[]
     {
         TrayTooltip, TrayRefresh, TraySettings, TrayQuit, TrayNothingConnected,
-        TrayNoPortsDetected, TrayPortsSummary,
+        TrayNoPortsDetected, TrayPortsSummary, TrayDisplays, TrayNoDisplays,
+        DisplayNumber, DisplayConnector, DisplayActiveMode, DisplayRefreshRate,
+        DisplayUnknownRefreshRate, DisplayVerdict,
         PortActive, PortConnection, PortConnectedDevices, PortTransports, PortPdSource,
         PortCableTrustSignals, PortDisplay, PortThunderboltFabric, PortShowTechnicalDetails,
         PortUsbDevice, PortActiveCableElectronics, PortReportThisCable, PortVideoDiagnostic,

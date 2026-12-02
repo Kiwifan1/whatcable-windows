@@ -7,9 +7,8 @@ namespace WhatCable.Windows.Backend.Video;
 /// returned, so on a stock machine with no vendor SDK present the result is empty.
 /// </summary>
 /// <remarks>
-/// Discovery is gated by the <c>EnableVendorGpuAdapters</c> feature flag: the default
-/// redistributable / CI build leaves it off, while installer builds turn it on. Callers pass
-/// the resolved flag to <see cref="Discover"/>.
+/// Callers pass the resolved <c>EnableVendorGpuAdapters</c> feature flag to
+/// <see cref="Discover"/>. CI and release candidates leave it off.
 /// </remarks>
 public static class VendorGpuAdapters
 {

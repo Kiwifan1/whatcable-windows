@@ -1,0 +1,71 @@
+name: windows-promote
+run-name: Promote Windows ${{ inputs.version }} from run ${{ inputs.candidate_run_id }}, artifact ${{ inputs.artifact_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Canonical candidate version, e.g. 1.2.3 (requires existing windows-v1.2.3 tag)'
+        type: string
+        required: true
+      source_sha:
+        description: 'Full lowercase commit SHA of the tested protected-main candidate'
+        type: string
+        required: true
+      candidate_run_id:
+        description: 'Successful windows-release manual run ID (not run number)'
+        type: string
+        required: true
+      artifact_id:
+        description: 'Immutable numeric GitHub artifact ID from that run/attempt'
+        type: string
+        required: true
+      tested_exe_sha256:
+        description: 'SHA-256 calculated on the installer qualified on clean Windows 11 x64'
+        type: string
+        required: true
+      include_qualified_msix:
+        description: 'Also publish MSIX: I verified trust, install and widget qualification for these exact bytes'
+        type: boolean
+        required: false
+        default: false
+      tested_msix_sha256:
+        description: 'Only for MSIX opt-in: SHA-256 calculated on the independently qualified package'
+        type: string
+        required: false
+
+permissions: {}
+
+concurrency:
+  group: windows-promote-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.repository == 'Kiwifan1/whatcable-windows' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: windows-latest
+    # Restrict to main and require maintain/admin review. The script requires a
+    # separate approval receipt; the environment decides whether self-review is allowed.
+    environment: windows-production
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Check out verifier from protected dispatch commit (never the candidate artifact)
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify provenance, select tested bytes and publish once
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_VERSION: ${{ inputs.version }}
+          CANDIDATE_SHA: ${{ inputs.source_sha }}
+          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
+          CANDIDATE_ARTIFACT_ID: ${{ inputs.artifact_id }}
+          TESTED_EXE_SHA256: ${{ inputs.tested_exe_sha256 }}
+          INCLUDE_QUALIFIED_MSIX: ${{ inputs.include_qualified_msix && 'true' || 'false' }}
+          TESTED_MSIX_SHA256: ${{ inputs.tested_msix_sha256 }}
+          MSIX_SIGNER_SHA256: ${{ vars.WINDOWS_MSIX_SIGNER_SHA256 }}
+        run: ./windows/scripts/Promote-WindowsCandidate.ps1

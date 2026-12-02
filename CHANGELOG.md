@@ -10,7 +10,7 @@ and the project aims to follow [Semantic Versioning](https://semver.org/spec/v2.
 
 ## [Unreleased] — Windows port v1
 
-The first Windows release. A clean-sheet WinUI 3 / C# implementation (not a port of
+Windows release candidate; not yet qualified for publication. A clean-sheet WinUI 3 / C# implementation (not a port of
 the macOS Swift code), reusing the data models, decoders, and JSON shape from
 `Sources/WhatCableCore` so downstream tooling and the `cables.json` site data keep
 working across platforms. Adds a brand-new video-cable diagnostic that has no macOS
@@ -28,44 +28,59 @@ equivalent.
   HDR static metadata, VRR), and DisplayID 2.0 (DP UHBR) parsers, the
   `VideoPortSnapshot` model, the `VideoLinkDiagnostic` engine, and a
   known-video-cables table.
-- **USB-C backend, basic (PR 4).** `UsbTopologyAdapter` (SetupAPI device tree with
-  negotiated speeds) and `PowerAdapter`, wired into the CLI for a usable preview build.
-- **USB-C backend, UCSI (PR 5).** PDO / charger profiles, cable properties, alt-mode,
-  Discover Identity / Discover Modes, and the UCSI 2.0 liquid-detection notification.
+- **USB-C backend, basic (PR 4).** `UsbTopologyAdapter` (SetupAPI device tree and reported
+  speed classes, not guaranteed physical USB-C mapping or measured negotiated speeds)
+  and `PowerAdapter`, wired into the CLI.
+- **USB-C backend, UCSI (PR 5).** Models/parsers and fixtures for PDO / charger
+  profiles, cable properties, alt-mode, Discover Identity / Discover Modes, and
+  liquid detection. Live Windows transport is not implemented and reports
+  `ucsi_transport_unavailable`; detecting a controller does not supply these data.
 - **Thunderbolt + video end-to-end (PR 6).** Thunderbolt chain enumeration and the
   video backend (`QueryDisplayConfig` + EDID registry read) wired through to a new
   `video` (and `thunderbolt`) section in the CLI JSON.
 - **Vendor GPU adapters (PR 7).** Optional NVAPI / AMD ADL / Intel IGCL adapters,
-  gated behind the `EnableVendorGpuAdapters` MSBuild flag (off in CI, on in installer
-  builds), to enrich the video diagnostic where a vendor SDK is present.
+  gated behind the `EnableVendorGpuAdapters` MSBuild flag. Disabled in CI and x64
+  release candidates pending reliable per-display attribution on real hardware.
 - **Tray app (PR 8).** WinUI 3 tray app with the port popover and Settings, the MSIX
   manifest, the Inno Setup installer script, launch-at-login (`StartupTask` / per-user
   Run-key fallback), connect/disconnect toast notifications, and localisation
   (`en`, `hy`, `it`, `pl`, `zh-Hans`).
 - **Widgets (PR 9).** A Windows 11 Widget Provider COM server with small / medium /
-  large Adaptive Card templates, registered for the Widgets Board and (on 23H2+) the
-  lock screen. Card rendering and the app↔provider IPC live in the testable
-  `WhatCable.Widgets.Core` library.
-- **Pro tier (PR 10).** UCSI-derived pin diagrams with per-cable-class SVG,
-  a UCSI 2.0 liquid-detection banner + toast, and a system-wide WMI Power Monitor
-  graph. These Pro features are **always unlocked for everyone** — there is no
+  large Adaptive Card templates and MSIX registration. Card rendering and the
+  app↔provider IPC live in the testable `WhatCable.Widgets.Core` library; Windows host
+  activation, refresh, and lock-screen behavior still require qualification.
+- **Pro tier (PR 10).** Pin/liquid renderers and fixture support (live UCSI input
+  unavailable), plus battery charge/discharge readings from WMI.
+  These Pro features are **always unlocked for everyone** — there is no
   licence key to enter (`ProEntitlement.IsUnlocked` always returns `true`). Each
-  Pro feature reports an `unavailable_reason` when the hardware can't supply the data.
+  Pro feature reports an `unavailable_reason` when input is unavailable, including software limitations.
 - **Docs, website & release (PR 11).** Full user guide in `windows/README.md`
   (install, usage, troubleshooting, capability matrix), a Windows feature page on
   `whatcable.uk` (download links, capability matrix, FAQ, CLI JSON example), this
-  `CHANGELOG.md`, a Windows section in `SECURITY.md`, and a tag-triggered release
-  workflow that builds and code-signs the MSIX + Inno installer artefacts.
+  `CHANGELOG.md`, a Windows section in `SECURITY.md`, and non-publishing candidate
+  packaging. Approved promotion publishes the exact qualified x64 EXE and
+  `SHA256SUMS.txt`; unsigned or widget-unqualified MSIX remains preview-only.
+- **Tray and CLI diagnostics.** Show each display's connector, active mode and
+  evidence-qualified verdict. Missing signal or operating below an advertised
+  mode does not by itself establish a cable bottleneck.
+- **Private support summary.** `whatcable-cli support-report` emits a separate,
+  allowlisted JSON document for local review. Raw/legacy snapshots are unchanged.
 
 ### Compatibility notes
 
-- `whatcable-cli.exe` emits the same JSON schema as the macOS CLI, with extra `video`
-  and `thunderbolt` sections appended. Pass `--legacy` to suppress those for tooling
+- `whatcable-cli.exe` emits the same JSON schema as the macOS CLI, with extra `video`,
+  `thunderbolt`, and `ucsi` sections appended. Pass `--legacy` to suppress those for tooling
   that still consumes the macOS schema.
 - Per-lane Thunderbolt speeds are intentionally absent — there is no public Windows
   API — and each chain entry documents this with an `unavailable_reason`.
-- PD contracts, charger PDOs, cable e-marker decode, pin diagrams, and liquid
-  detection require a **UCSI-capable PC**. The USB device list and the video
-  diagnostic work without UCSI. See the capability matrix in `windows/README.md`.
+- Live PD contracts, charger PDOs, e-marker acquisition, alt-mode pin data, and liquid
+  detection remain unavailable even on UCSI-capable PCs. Fixture parsers remain
+  supported. USB topology and video queries do not require UCSI, but diagnostic
+  certainty depends on the available evidence and is not cable certification.
+- Clean Windows 11 x64 install/uninstall/launch, CLI and physical USB/display
+  checks gate the EXE. Signing/trust and widget-host verification additionally
+  gate the MSIX. See [the qualification checklist](windows/README.md#release-qualification-gates).
+  Windows 10 and native ARM64 are not qualified release targets.
+- Windows downloads and support: [Kiwifan1/whatcable-windows](https://github.com/Kiwifan1/whatcable-windows).
 
-[Unreleased]: https://github.com/darrylmorley/whatcable/compare/main...HEAD
+[Unreleased]: https://github.com/Kiwifan1/whatcable-windows/compare/main...HEAD

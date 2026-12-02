@@ -6,7 +6,7 @@ using WhatCable.Windows.App.Core.ViewModels;
 namespace WhatCable.Windows.App.Views;
 
 /// <summary>
-/// The flyout shown when the tray icon is clicked: a live status summary and the list of ports.
+/// The flyout shown when the tray icon is clicked: a live status summary, ports and displays.
 /// All commands are surfaced as events so <see cref="App"/> owns window/lifecycle decisions and
 /// this control stays a thin, data-bound view over <see cref="TrayViewModel"/>.
 /// </summary>
@@ -17,13 +17,15 @@ public sealed partial class TrayPopover : UserControl
         InitializeComponent();
     }
 
-    /// <summary>Applies localised labels to the popover's action buttons.</summary>
+    /// <summary>Applies localised labels to the popover.</summary>
     public void ApplyLocalization(ILocalizer localizer)
     {
         ArgumentNullException.ThrowIfNull(localizer);
         RefreshButton.Content = localizer.Get(StringKeys.TrayRefresh);
         SettingsButton.Content = localizer.Get(StringKeys.TraySettings);
         QuitButton.Content = localizer.Get(StringKeys.TrayQuit);
+        DisplaysHeading.Text = localizer.Get(StringKeys.TrayDisplays);
+        NoDisplaysLabel.Text = localizer.Get(StringKeys.TrayNoDisplays);
         PowerMonitorLabel.Text = localizer.Get(StringKeys.ProPowerMonitor);
         PowerMonitorUpsell.Text = localizer.Get(StringKeys.ProUpsell);
         LiquidDetectionUpsell.Title = localizer.Get(StringKeys.ProLiquidDetection);

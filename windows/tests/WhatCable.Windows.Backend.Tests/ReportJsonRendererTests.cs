@@ -5,6 +5,7 @@ using WhatCable.Video.Core;
 using WhatCable.Windows.Backend.Power;
 using WhatCable.Windows.Backend.Thunderbolt;
 using WhatCable.Windows.Backend.Usb;
+using WhatCable.Windows.Backend.Ucsi;
 using WhatCable.Windows.Backend.Video;
 using Xunit;
 
@@ -46,6 +47,8 @@ public sealed class ReportJsonRendererTests
 
         Assert.True(root.ContainsKey("video"));
         Assert.True(root.ContainsKey("thunderbolt"));
+        Assert.False(root["ucsi"]!["available"]!.GetValue<bool>());
+        Assert.Equal(UcsiUnavailableReasons.NotSupported, root["ucsi"]!["unavailable_reason"]!.GetValue<string>());
         Assert.Single(root["video"]!.AsArray());
         Assert.Single(root["thunderbolt"]!.AsArray());
 
@@ -64,10 +67,27 @@ public sealed class ReportJsonRendererTests
 
         Assert.False(root.ContainsKey("video"));
         Assert.False(root.ContainsKey("thunderbolt"));
+        Assert.False(root.ContainsKey("ucsi"));
 
         // The legacy payload still round-trips through the macOS-schema parser.
         var snapshot = JsonFormatter.Parse(json);
         Assert.Equal(SnapshotBuilder.SchemaVersion, snapshot.Version);
         Assert.Single(snapshot.Ports);
+    }
+
+    [Fact]
+    public void Render_LiveTransportWithoutUsbPortsStillExplainsMissingUcsiData()
+    {
+        var report = new SnapshotBuilder(
+            new FakeUsbEnumerator(),
+            new FakeSystemPowerSource(new SystemPowerInfo()),
+            new WindowsUcsiTransport()).BuildReport();
+        var root = JsonNode.Parse(ReportJsonRenderer.Render(report))!.AsObject();
+
+        Assert.Empty(root["ports"]!.AsArray());
+        Assert.False(root["ucsi"]!["available"]!.GetValue<bool>());
+        Assert.Equal(UcsiUnavailableReasons.TransportUnavailable,
+            root["ucsi"]!["unavailable_reason"]!.GetValue<string>());
+        Assert.Equal(JsonFormatter.Render(report.Snapshot), ReportJsonRenderer.Render(report, legacy: true));
     }
 }

@@ -54,7 +54,7 @@ public static class AdaptiveCardBuilder
     private static JsonArray BuildSmall(Snapshot snapshot)
     {
         var speed = WidgetSnapshotSummary.ActivePortSpeed(snapshot);
-        return new JsonArray
+        var body = new JsonArray
         {
             Header("WhatCable"),
             TextBlock(WidgetSnapshotSummary.ChargingStatus(snapshot), weight: "Bolder", wrap: true),
@@ -63,6 +63,11 @@ public static class AdaptiveCardBuilder
                 isSubtle: true,
                 wrap: true),
         };
+        foreach (var reason in snapshot.Ports.Select(p => p.UnavailableReason).OfType<string>().Distinct())
+        {
+            body.Add(TextBlock(reason, isSubtle: true, wrap: true));
+        }
+        return body;
     }
 
     private static JsonArray BuildMedium(Snapshot snapshot)
@@ -138,6 +143,11 @@ public static class AdaptiveCardBuilder
         if (port.ConnectionActive && !string.IsNullOrWhiteSpace(port.Subtitle))
         {
             items.Add(TextBlock(port.Subtitle!, isSubtle: true, wrap: true));
+        }
+
+        if (port.UnavailableReason is { } reason)
+        {
+            items.Add(TextBlock(reason, isSubtle: true, wrap: true));
         }
 
         return new JsonObject

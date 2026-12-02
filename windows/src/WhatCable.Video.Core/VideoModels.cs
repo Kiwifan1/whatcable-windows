@@ -78,8 +78,8 @@ public sealed record VideoPortSnapshot
     /// <summary>
     /// Live source-side link state reported by an optional vendor GPU SDK
     /// (NVAPI / AMD ADL/ADLX / Intel IGCL). Additive and <c>null</c> on a stock build with
-    /// no vendor SDK present; when populated it lets the diagnostic distinguish a
-    /// cable-limited link from an intentional mode selection with higher confidence.
+    /// no vendor SDK present. A negotiated rate describes the current link, not the
+    /// maximum cable rating or why a display mode was selected.
     /// </summary>
     [JsonPropertyName("vendorGpuLink")] public VendorGpuLinkInfo? VendorGpuLink { get; init; }
 }
@@ -92,10 +92,6 @@ public sealed record VideoPortSnapshot
 /// </summary>
 public sealed record VendorGpuLinkInfo
 {
-    // Most DisplayPort and HDMI FRL links use the full four-lane configuration; assumed when
-    // the vendor SDK reports a per-lane rate but no explicit lane count.
-    private const int DefaultLaneCount = 4;
-
     /// <summary>Vendor SDK that produced this data (e.g. <c>NVIDIA</c>, <c>AMD</c>, <c>Intel</c>).</summary>
     [JsonPropertyName("vendor")] public string? Vendor { get; init; }
 
@@ -127,7 +123,8 @@ public sealed record VendorGpuLinkInfo
     /// <summary>
     /// Total raw negotiated link bandwidth in Gbps: the explicit
     /// <see cref="NegotiatedLinkRateGbps"/> when present, otherwise <c>rate × lanes</c>
-    /// derived from the DisplayPort or HDMI FRL fields. Returns <c>null</c> when nothing is known.
+    /// derived when both values are reported for the same transport. A per-lane rate
+    /// without its lane count does not establish a total.
     /// </summary>
     [JsonIgnore]
     public double? TotalLinkBandwidthGbps
@@ -139,17 +136,11 @@ public sealed record VendorGpuLinkInfo
                 return negotiated;
             }
 
-            if (DpLinkRateGbps is { } dpRate and > 0)
-            {
-                int lanes = DpLaneCount is { } dpLanes and > 0 ? dpLanes : DefaultLaneCount;
-                return dpRate * lanes;
-            }
+            if (DpLinkRateGbps is { } dpRate and > 0 && DpLaneCount is { } dpLanes and > 0)
+                return dpRate * dpLanes;
 
-            if (HdmiFrlRateGbps is { } frlRate and > 0)
-            {
-                int lanes = HdmiFrlLaneCount is { } frlLanes and > 0 ? frlLanes : DefaultLaneCount;
-                return frlRate * lanes;
-            }
+            if (HdmiFrlRateGbps is { } frlRate and > 0 && HdmiFrlLaneCount is { } frlLanes and > 0)
+                return frlRate * frlLanes;
 
             return null;
         }

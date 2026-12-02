@@ -1,4 +1,14 @@
-# WhatCable
+# WhatCable for Windows
+
+This fork provides a Windows tray app and CLI for USB device topology, system power and HDMI/DisplayPort diagnostics. The tray and CLI show the active display mode and explain what can, and cannot, be inferred about the cable. Live per-port power contracts and cable e-marker identity are not available. Windows features are free and do not require a licence.
+
+**Windows 11 x64 release candidate:** see the [Windows guide](windows/README.md) for source builds and the [fork's Releases page](https://github.com/Kiwifan1/whatcable-windows/releases) for qualified downloads. A release entry without an installer attached is not a binary release. Windows 10, native ARM64 and signed MSIX/widgets require separate qualification.
+
+For Windows support use the [Windows bug form](https://github.com/Kiwifan1/whatcable-windows/issues/new?template=windows-bug.yml) and review the local `whatcable-cli support-report` summary before sharing. Neither the app nor the CLI uploads it.
+
+## Upstream WhatCable for macOS
+
+The following installation instructions, screenshots and Pro purchase links describe [the upstream macOS project](https://github.com/darrylmorley/whatcable), not the Windows fork.
 
 > **What can this USB-C cable actually do?**
 
@@ -235,10 +245,6 @@ cp .env.example .env
 ## Linux port
 
 [@abrauchli](https://github.com/abrauchli) built a Rust port for Linux called [usbeehive](https://github.com/abrauchli/usbeehive). Install it with `cargo install usbeehive`. It reads from the kernel's typec sysfs interface rather than IOKit, so it's an independent implementation rather than a fork. It started life as a `whatcable` crate on crates.io before being renamed to avoid confusion with this repo. He's also working on [usbee](https://github.com/abrauchli/usbee), a GNOME UI for it (early stage, but the basics work).
-
-## Windows port
-
-A Windows port is in progress under [`windows/`](windows/). It's a clean-sheet WinUI 3 / C# rewrite (Apple's IOKit services have no Windows equivalents) that reuses the same data models, decoders, and JSON shape so `cables.json` and CLI tooling keep working across platforms. It also adds a new **video-cable diagnostic** for HDMI / DisplayPort / USB-C-as-DP outputs. See [`windows/README.md`](windows/README.md) for the capability matrix and per-PR plan.
 
 ## Privacy
 

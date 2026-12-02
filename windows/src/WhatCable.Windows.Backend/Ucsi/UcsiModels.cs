@@ -162,6 +162,7 @@ public sealed record UcsiConnector
 public sealed record UcsiSystem
 {
     [JsonPropertyName("available")] public bool Available { get; init; }
+    [JsonPropertyName("unavailable_reason")] public string? UnavailableReason { get; init; }
 
     /// <summary>UCSI version BCD (e.g. 0x0200).</summary>
     [JsonPropertyName("versionBcd")] public ushort VersionBcd { get; init; }

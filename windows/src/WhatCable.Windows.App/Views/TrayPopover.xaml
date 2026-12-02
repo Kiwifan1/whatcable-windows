@@ -5,6 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:WhatCable.Windows.App.Core.ViewModels"
     mc:Ignorable="d">
 
     <Border
@@ -53,6 +54,7 @@
             <ListView
                 Grid.Row="3"
                 MaxHeight="320"
+                AutomationProperties.AutomationId="TrayPorts"
                 IsItemClickEnabled="True"
                 ItemClick="OnPortClicked"
                 ItemsSource="{Binding Ports}"
@@ -80,6 +82,29 @@
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
+                <!-- Share the scroll area, but keep displays outside the clickable USB port items. -->
+                <ListView.Footer>
+                    <StackPanel Margin="4,8,4,0" Spacing="4" DataContext="{Binding DataContext, ElementName=Root}">
+                        <TextBlock x:Name="DisplaysHeading" Style="{ThemeResource BodyStrongTextBlockStyle}" />
+                        <TextBlock
+                            x:Name="NoDisplaysLabel"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{ThemeResource CaptionTextBlockStyle}"
+                            Visibility="{Binding HasDisplays, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}" />
+                        <ItemsControl ItemsSource="{Binding Displays}" AutomationProperties.LabeledBy="{Binding ElementName=DisplaysHeading}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DisplayViewModel">
+                                    <StackPanel Margin="0,4">
+                                        <TextBlock Text="{x:Bind Name}" Style="{ThemeResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Bind ConnectorText}" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Bind ActiveModeText}" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                        <TextBlock Text="{x:Bind VerdictText}" Style="{ThemeResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ListView.Footer>
             </ListView>
 
             <!-- Power Monitor (Pro): system-wide watts -->
@@ -112,9 +137,9 @@
                 HorizontalAlignment="Right"
                 Orientation="Horizontal"
                 Spacing="8">
-                <Button x:Name="RefreshButton" Click="OnRefreshClicked" Content="Refresh" />
-                <Button x:Name="SettingsButton" Click="OnSettingsClicked" Content="Settings" />
-                <Button x:Name="QuitButton" Click="OnQuitClicked" Content="Quit" />
+                <Button x:Name="RefreshButton" AutomationProperties.AutomationId="TrayRefresh" Click="OnRefreshClicked" Content="Refresh" />
+                <Button x:Name="SettingsButton" AutomationProperties.AutomationId="TraySettings" Click="OnSettingsClicked" Content="Settings" />
+                <Button x:Name="QuitButton" AutomationProperties.AutomationId="TrayQuit" Click="OnQuitClicked" Content="Quit" />
             </StackPanel>
         </Grid>
     </Border>

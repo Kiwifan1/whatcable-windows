@@ -31,6 +31,30 @@
   <data name="Tray_PortsSummary" xml:space="preserve">
     <value>{1}-ից {0} պորտ ակտիվ է</value>
   </data>
+  <data name="Tray_Displays" xml:space="preserve">
+    <value>Էկրաններ</value>
+  </data>
+  <data name="Tray_NoDisplays" xml:space="preserve">
+    <value>Էկրանների մասին տվյալներ չկան</value>
+  </data>
+  <data name="Display_Number" xml:space="preserve">
+    <value>Էկրան {0}</value>
+  </data>
+  <data name="Display_Connector" xml:space="preserve">
+    <value>Միակցիչ՝ {0}</value>
+  </data>
+  <data name="Display_ActiveMode" xml:space="preserve">
+    <value>Ակտիվ ռեժիմ՝ {0}</value>
+  </data>
+  <data name="Display_RefreshRate" xml:space="preserve">
+    <value>{0:0.###} Հց</value>
+  </data>
+  <data name="Display_UnknownRefreshRate" xml:space="preserve">
+    <value>թարմացման հաճախականությունն անհայտ է</value>
+  </data>
+  <data name="Display_Verdict" xml:space="preserve">
+    <value>Եզրակացություն՝ {0}</value>
+  </data>
   <data name="Port_Active" xml:space="preserve">
     <value>Ակտիվ</value>
   </data>

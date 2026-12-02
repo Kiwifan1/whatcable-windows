@@ -6,6 +6,7 @@
     <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
     <RootNamespace>WhatCable.Windows.App</RootNamespace>
     <AssemblyName>WhatCable</AssemblyName>
+    <DefaultLanguage>en</DefaultLanguage>
     <UseWinUI>true</UseWinUI>
     <EnableMsixTooling>true</EnableMsixTooling>
     <!-- Default to unpackaged; MSIX publish profile sets WindowsPackageType=MSIX. -->
@@ -53,8 +54,12 @@
     <None Include="Package.appxmanifest" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="Assets\*.png" />
-    <Content Include="Assets\tray.ico" />
+    <Content Include="Assets\*.png"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Assets\tray.ico"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!--
@@ -63,18 +68,19 @@
     ProjectReference + CopyToOutputDirectory approach reported missing files.
   -->
   <PropertyGroup>
+    <BundleWidgets Condition="'$(BundleWidgets)' == ''">true</BundleWidgets>
     <WidgetsPublishDir>$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\$(TargetFramework)\$(RuntimeIdentifier)\WidgetsPublish\</WidgetsPublishDir>
   </PropertyGroup>
 
   <Target Name="PublishWidgetsProject"
           BeforeTargets="AssignTargetPaths;ResolveProjectReferences;GetCopyToOutputDirectoryItems"
-          Condition="'$(RuntimeIdentifier)' != ''">
+          Condition="'$(BundleWidgets)' == 'true' and '$(RuntimeIdentifier)' != ''">
     <MSBuild Projects="..\WhatCable.Widgets\WhatCable.Widgets.csproj"
              Targets="Publish"
-             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=false;PublishDir=$(WidgetsPublishDir);AppxPackageSigningEnabled=false;GenerateAppxPackageOnBuild=false;WindowsPackageType=None" />
+             Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=$(SelfContained);PublishDir=$(WidgetsPublishDir);AppxPackageSigningEnabled=false;GenerateAppxPackageOnBuild=false;WindowsPackageType=None" />
   </Target>
 
-  <ItemGroup Condition="'$(RuntimeIdentifier)' != ''">
+  <ItemGroup Condition="'$(BundleWidgets)' == 'true' and '$(RuntimeIdentifier)' != ''">
     <Content Include="$(WidgetsPublishDir)WhatCable.Widgets.exe"
              Link="WhatCable.Widgets.exe"
              CopyToOutputDirectory="PreserveNewest"

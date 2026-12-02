@@ -11,10 +11,9 @@ namespace WhatCable.Windows.Backend;
 /// <summary>
 /// Combines the USB topology, power, UCSI, display, and Thunderbolt adapters into a
 /// <see cref="WhatCableReport"/>: the macOS-schema <see cref="Snapshot"/> plus the Windows
-/// <c>video</c> and <c>thunderbolt</c> sections. On a UCSI-capable PC the Type-C connectors are
-/// surfaced with PD power profiles, cable e-marker VDOs, alt-mode lists, and (on UCSI 2.0)
-/// liquid-detection state. On a host without UCSI those connectors are absent and the USB
-/// host-controller ports carry an <c>unavailable_reason</c>.
+/// <c>ucsi</c>, <c>video</c> and <c>thunderbolt</c> sections. Type-C detail requires an available
+/// command transport; controller presence alone is insufficient. USB host-controller ports
+/// carry an <c>unavailable_reason</c> for their missing UCSI detail.
 /// </summary>
 public sealed class SnapshotBuilder
 {
@@ -72,17 +71,23 @@ public sealed class SnapshotBuilder
     }
 
     /// <summary>Builds just the macOS-schema snapshot.</summary>
-    public Snapshot Build()
+    public Snapshot Build() => Build(BuildUcsi());
+
+    private UcsiSystem BuildUcsi() => _ucsi?.GetSystem() ?? new UcsiSystem
+    {
+        UnavailableReason = UcsiUnavailableReasons.NotSupported,
+    };
+
+    private Snapshot Build(UcsiSystem ucsi)
     {
         var ports = new List<Port>();
 
         // UCSI Type-C connectors (PD, e-marker, alt-mode, liquid detection) come first when present.
-        if (_ucsi is { IsAvailable: true })
-        {
-            ports.AddRange(_ucsi.GetPorts());
-        }
+        ports.AddRange(UcsiAdapter.GetPorts(ucsi));
 
-        ports.AddRange(_usb.GetPorts());
+        ports.AddRange(_usb.GetPorts(ucsi.Available
+            ? UcsiUnavailableReasons.PortMappingUnavailable
+            : ucsi.UnavailableReason ?? UcsiUnavailableReasons.TransportUnavailable));
 
         return new Snapshot
         {
@@ -101,19 +106,23 @@ public sealed class SnapshotBuilder
     public IReadOnlyList<ThunderboltDevice> BuildThunderbolt()
         => _thunderbolt?.GetChain() ?? Array.Empty<ThunderboltDevice>();
 
-    /// <summary>Builds the full report (snapshot + Windows video / Thunderbolt sections).</summary>
-    public WhatCableReport BuildReport() => new()
+    /// <summary>Builds the full report (snapshot + Windows UCSI / video / Thunderbolt sections).</summary>
+    public WhatCableReport BuildReport()
     {
-        Snapshot = Build(),
-        Video = BuildVideo(),
-        Thunderbolt = BuildThunderbolt(),
-    };
+        var ucsi = BuildUcsi();
+        return new WhatCableReport
+        {
+            Snapshot = Build(ucsi),
+            Ucsi = ucsi,
+            Video = BuildVideo(),
+            Thunderbolt = BuildThunderbolt(),
+        };
+    }
 
 #if WINDOWS
     /// <summary>
-    /// Default state of the optional vendor GPU adapters. Off in CI / redistributable builds;
-    /// installer builds define <c>ENABLE_VENDOR_GPU</c> (via the <c>EnableVendorGpuAdapters</c>
-    /// MSBuild property) so the richer NVAPI / ADL / IGCL probes are on by default there.
+    /// Optional vendor GPU adapters are off in CI and release candidates. An experimental
+    /// build can opt in using the <c>EnableVendorGpuAdapters</c> MSBuild property.
     /// </summary>
     public const bool VendorGpuAdaptersEnabledByDefault =
 #if ENABLE_VENDOR_GPU

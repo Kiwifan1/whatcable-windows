@@ -210,10 +210,8 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Builds a backend report on the thread pool (once per tick), updates the snapshot cache so
-    /// <see cref="TrayViewModel"/> sees fresh data, then dispatches the UI refresh back to the
-    /// dispatcher thread and publishes the same report to the widget provider. Any in-flight work
-    /// from a previous tick is cancelled before the new one starts.
+    /// Builds one report on the thread pool for both the tray and the widget publisher.
+    /// The dispatcher replaces the cached poll and refreshes the tray unless a newer tick superseded it.
     /// </summary>
     private void Poll()
     {
@@ -221,7 +219,7 @@ public partial class App : Application
         _publishCts.Cancel();
         _publishCts.Dispose();
         _publishCts = new CancellationTokenSource();
-        var cts = _publishCts;
+        var token = _publishCts.Token;
         var dq = _dispatcherQueue!;
 
         _ = Task.Run(async () =>
@@ -230,16 +228,20 @@ public partial class App : Application
             {
                 // Build the report once; both the tray VM and the widget publisher use it.
                 var report = SnapshotBuilder.CreateDefault().BuildReport();
-                if (cts.IsCancellationRequested) return;
+                if (token.IsCancellationRequested) return;
 
-                // Update the cache so the tray ViewModel picks up the new snapshot.
-                _snapshotProvider.Update(report.Snapshot);
-
-                // Refresh the tray UI on the dispatcher thread.
-                dq.TryEnqueue(() => _trayViewModel!.Refresh());
+                var snapshot = new TraySnapshot(report.Snapshot, report.Video);
+                dq.TryEnqueue(() =>
+                {
+                    // Poll ticks run on this dispatcher too. A superseded poll must not put
+                    // a disconnected display back into the cache or the popover.
+                    if (token.IsCancellationRequested) return;
+                    _snapshotProvider.Update(snapshot);
+                    _trayViewModel!.Refresh();
+                });
 
                 // Publish to the widget provider; interruptible if the next poll fires first.
-                await _widgetPublisher.PublishAsync(report, cts.Token).ConfigureAwait(false);
+                await _widgetPublisher.PublishAsync(report, token).ConfigureAwait(false);
             }
             catch
             {

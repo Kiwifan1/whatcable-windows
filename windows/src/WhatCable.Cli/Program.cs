@@ -1,7 +1,3 @@
-// CLI entry point. PR 4 wires up the USB topology + power adapters via the Windows backend.
-// PR 5 adds UCSI (PDOs, e-marker); PR 6 adds the Thunderbolt chain and the video section.
-// The --legacy flag suppresses the new (non-macOS) sections for tools still consuming the
-// macOS schema.
 using WhatCable.Windows.Backend;
 
 namespace WhatCable.Cli;
@@ -10,54 +6,47 @@ internal static class Program
 {
     private static int Main(string[] args)
     {
-        string? command = null;
-        var legacy = false;
-        foreach (var arg in args)
+        if (args is [] or ["-h"] or ["--help"])
         {
-            if (string.Equals(arg, "--legacy", StringComparison.Ordinal))
-            {
-                legacy = true;
-                continue;
-            }
-
-            if (!arg.StartsWith('-') && command is null)
-            {
-                command = arg;
-            }
+            PrintUsage();
+            return 0;
         }
 
-        // --json is the default (and currently only) output format.
-
-        switch (command)
+        if (args is ["support-report"])
         {
-            case "snapshot":
-                return RunSnapshot(legacy);
-            case null:
-            case "-h":
-            case "--help":
-                PrintUsage();
-                return 0;
-            default:
-                Console.Error.WriteLine($"whatcable-cli: unknown command '{command}'.");
-                PrintUsage();
-                return 1;
+            return RunReport(support: true);
         }
+
+        if (args.Count(arg => arg == "snapshot") == 1 && args.All(arg => arg is "snapshot" or "--json" or "--legacy"))
+        {
+            return RunReport(support: false, legacy: args.Contains("--legacy"));
+        }
+
+        Console.Error.WriteLine("whatcable-cli: unknown command or option combination; no report was written.");
+        PrintUsage();
+        return 1;
     }
 
-    private static int RunSnapshot(bool legacy)
+    private static int RunReport(bool support, bool legacy = false)
     {
-        WhatCableReport report;
+        string output;
         try
         {
-            report = SnapshotBuilder.CreateDefault().BuildReport();
+            var report = SnapshotBuilder.CreateDefault().BuildReport();
+            output = support
+                ? SupportReportRenderer.Render(report, typeof(Program).Assembly.GetName().Version
+                    ?? throw new InvalidOperationException("Missing CLI assembly version."))
+                : ReportJsonRenderer.Render(report, legacy);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"whatcable-cli: failed to build snapshot: {ex.Message}");
+            Console.Error.WriteLine(support
+                ? $"whatcable-cli: failed to build support report ({ex.GetType().Name}); no report was written."
+                : $"whatcable-cli: failed to build snapshot: {ex.Message}");
             return 1;
         }
 
-        Console.Out.Write(ReportJsonRenderer.Render(report, legacy));
+        Console.Out.Write(output);
         return 0;
     }
 
@@ -66,10 +55,11 @@ internal static class Program
         Console.Error.WriteLine("Usage: whatcable-cli <command> [options]");
         Console.Error.WriteLine();
         Console.Error.WriteLine("Commands:");
-        Console.Error.WriteLine("  snapshot    Emit a USB/power/video snapshot as JSON.");
+        Console.Error.WriteLine("  snapshot        Emit a USB/power/video snapshot as JSON.");
+        Console.Error.WriteLine("  support-report  Emit a local summary without device names or persistent IDs; review before sharing.");
         Console.Error.WriteLine();
-        Console.Error.WriteLine("Options:");
+        Console.Error.WriteLine("Options for snapshot:");
         Console.Error.WriteLine("  --json      Output JSON (default).");
-        Console.Error.WriteLine("  --legacy    Suppress the video and thunderbolt sections (macOS-compatible schema).");
+        Console.Error.WriteLine("  --legacy    Suppress the ucsi, video and thunderbolt sections (macOS-compatible schema).");
     }
 }
